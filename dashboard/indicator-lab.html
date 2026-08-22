@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>指标读法实验室 · Az-chain-labs</title>
+<meta name="description" content="把 RSI、MACD、布林带、恐惧贪婪、稳定币占比的计算过程完全摊开，参数可拖实时重算。">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<link rel="icon" href="../assets/favicon.svg">
+<script src="../assets/site.js?v=4" defer></script>
+<script src="../assets/glossary.js?v=4" defer></script>
+<script src="../assets/labs.js?v=4" defer></script>
+<script src="../assets/shell.js?v=4" defer></script>
+<script src="indicator-lab.js?v=2" defer></script>
+</head>
+<body data-unit="LAB" data-base="../" class="ch-lab">
+<div class="wrap"><div class="layout">
+
+<nav class="rail" aria-label="看板目录">
+  <div class="rail-title">看板目录</div>
+  <div id="railList"></div>
+  <div class="rail-foot"></div>
+  <div class="rail-meta">
+    <div><b>数据模式</b> <span id="sfMode">演示数据</span></div>
+    <div><b>区间</b> <span id="sfRange">—</span></div>
+    <div><b>样本</b> <span id="sfN">—</span></div>
+  </div>
+</nav>
+
+<main>
+
+<div class="head">
+  <div>
+    <h1>指标读法实验室</h1>
+    <p class="sub">这不是行情站，也不是选股工具。它只做一件事：把币圈最常被引用的那几个指标——RSI、MACD、布林带、200 日均线偏离、恐惧贪婪指数、稳定币占比——的<b>计算过程完全摊开</b>，让你自己拖参数、自己看它怎么变，顺便看清楚它<b>不能</b>告诉你什么。</p>
+  </div>
+  <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+    <span class="pill" id="pillMode">数据模式 <b>演示</b></span>
+    <span class="pill" id="pillDate">—</span>
+  </div>
+</div>
+
+<div class="banner" id="banner">
+  <span class="bi">读之前</span>
+  <span id="bannerText"><b>当前展示的是内置的演示数据集，不是真实行情。</b>它由一个固定种子的随机过程生成（含牛市/熊市/震荡三种状态），统计特征接近真实市场，但<b>任何一个具体数字都不对应现实</b>。原因很直白：这个页面托管在 claude.ai 上，安全策略禁止它访问任何外部接口。想看真实数据，用配套的本地脚本重新生成这个页面——第 06 节有说明。</span>
+</div>
+
+<section class="sec" id="s1">
+  <div class="sec-h"><span class="sn">01</span><h2>指标总览</h2><span class="badge" id="b1">最新一根 K 线</span></div>
+  <p class="sec-d">每一块都给了<b>它是什么</b>和<b>它不能告诉你什么</b>。第二行的小字比大号数字重要得多——大号数字是给人拍截图用的，小字才是给人做判断用的。</p>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<section class="sec" id="s2">
+  <div class="sec-h"><span class="sn">02</span><h2>K 线与技术指标</h2><span class="badge">参数可调，实时重算</span></div>
+  <p class="sec-d">下面所有曲线都是从同一份价格序列上<b>当场算出来的</b>，不是预先画好的图片。把参数拖一拖，你会立刻发现一件事：<b>同一段行情，换个参数就能得出完全相反的结论</b>。这就是技术指标最大的问题——它不是在预测，它是在用不同方式重新描述已经发生的事。</p>
+
+  <div class="panel">
+    <div class="panel-h">
+      <span class="panel-t">价格 · 日线</span>
+      <div class="ctrls" id="ovCtrls">
+        <button class="tg on" data-ov="none">纯净</button>
+        <button class="tg" data-ov="ma">均线</button>
+        <button class="tg" data-ov="boll">布林带</button>
+      </div>
+      <span class="panel-s" id="mainSub">鼠标移到图上看每一天的具体数值</span>
+    </div>
+    <div class="panel-b">
+      <div class="chartwrap"><canvas id="cMain" height="300"></canvas><div class="tip" id="tipMain"></div></div>
+      <div class="legend" id="mainLegend"></div>
+      <div class="grid-4" style="margin-top:.7rem" id="mainParams">
+        <div class="field" data-p="ma"><label for="pMa1">短均线</label><input type="range" id="pMa1" min="5" max="60" value="20"><div class="fv" id="vMa1">20 日</div></div>
+        <div class="field" data-p="ma"><label for="pMa2">长均线</label><input type="range" id="pMa2" min="50" max="250" value="200"><div class="fv" id="vMa2">200 日</div></div>
+        <div class="field" data-p="boll"><label for="pBoll">布林带周期</label><input type="range" id="pBoll" min="10" max="60" value="20"><div class="fv" id="vBoll">20 日</div></div>
+        <div class="field" data-p="boll"><label for="pSig">布林带宽度 σ</label><input type="range" id="pSig" min="10" max="35" value="20"><div class="fv" id="vSig">2.0 σ</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top:.8rem">
+    <div class="panel">
+      <div class="panel-h"><span class="panel-t">RSI 相对强弱</span>
+        <div class="ctrls"><span class="chip" id="rsiChip">—</span></div>
+        <span class="panel-s">超买超卖线是 70 / 30，但这两条线是 1978 年拍脑袋定的，不是自然常数。</span></div>
+      <div class="panel-b">
+        <div class="chartwrap"><canvas id="cRsi" height="170"></canvas><div class="tip" id="tipRsi"></div></div>
+        <div class="field" style="margin-top:.5rem"><label for="pRsi">RSI 周期</label><input type="range" id="pRsi" min="4" max="40" value="14"><div class="fv" id="vRsi">14 日 · 拖动看“超买”出现的次数怎么变</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-h"><span class="panel-t">MACD</span>
+        <div class="ctrls"><span class="chip" id="macdChip">—</span></div>
+        <span class="panel-s">柱子是快慢线之差。它<b>永远滞后</b>——因为它是两条平均线的差，而平均线本身就是回头看。</span></div>
+      <div class="panel-b">
+        <div class="chartwrap"><canvas id="cMacd" height="170"></canvas><div class="tip" id="tipMacd"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>MACD</span><span><i style="background:var(--s2)"></i>信号线</span><span><i style="background:var(--text-3)"></i>柱状差值</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s3">
+  <div class="sec-h"><span class="sn">03</span><h2>情绪与结构指标</h2><span class="badge">四个常被引用的“基本面”</span></div>
+  <p class="sec-d">技术指标是从价格里算出来的，所以它永远只能重复价格已经说过的话。下面这四个不一样，它们来自价格<b>之外</b>——这正是它们被称为“基本面”的原因，也是它们值得单独看一眼的原因。但注意每一块下面那句“它测不到什么”。</p>
+  <div class="grid-4" id="fBox"></div>
+</section>
+
+<section class="sec" id="s4">
+  <div class="sec-h"><span class="sn">04</span><h2>因子有效性自检</h2><span class="badge">这一节是全页最重要的</span></div>
+  <p class="sec-d">上一节那些指标到底“有没有用”？衡量它的标准叫 <b>IC（信息系数）</b>：把因子当期的值和未来一段时间的收益做秩相关，正相关说明顺向有效，负相关说明逆向有效，接近 0 说明没关系。<b>但 IC 本身极容易被算错</b>，下面这个开关就是演示怎么算错的。</p>
+
+  <div class="panel">
+    <div class="panel-h">
+      <span class="panel-t">年度 IC · 因子与未来 30 日收益的秩相关</span>
+      <div class="ctrls" id="icCtrls">
+        <button class="tg on" data-samp="daily">日频重叠采样</button>
+        <button class="tg" data-samp="monthly">月末采样</button>
+      </div>
+      <span class="panel-s" id="icSub"></span>
+    </div>
+    <div class="panel-b">
+      <div class="chartwrap"><canvas id="cIc" height="230"></canvas><div class="tip" id="tipIc"></div></div>
+      <div class="legend"><span><i style="background:var(--s1)"></i>恐惧贪婪指数</span><span><i style="background:var(--s2)"></i>稳定币 / BTC 市值</span><span><i style="background:var(--s3)"></i>200 日均线偏离</span></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:.8rem">
+    <div class="panel-h"><span class="panel-t">严格口径下的显著性检验</span><span class="panel-s">同一批数据，只是换了采样方式</span></div>
+    <div class="panel-b">
+      <div class="scroller"><table class="t"><thead><tr><th>因子</th><th>全样本 IC</th><th>样本数 n</th><th>t 值</th><th>在 95% 水平上显著吗</th></tr></thead><tbody id="icTable"></tbody></table></div>
+      <div class="disc" style="margin-top:.9rem">
+        <h3>为什么要有这个开关</h3>
+        <p>如果用<b>日频</b>数据去算“未来 30 日收益”，相邻两天的窗口有 29 天是重合的——它们几乎是同一个观测被数了 30 遍。样本量看起来有一两千，实际独立样本只有几十个。<b>t 值会被系统性地夸大约 √30 ≈ 5.5 倍</b>，于是一个本来不显著的因子，看上去“高度显著”。</p>
+        <p style="margin-top:.5rem">切到<b>月末采样</b>（每月只取一个点，窗口互不重叠），你会看到 IC 的方向大体还在，但 <b>t 值全部塌下来、显著性消失</b>。这不是数据的问题，是原本那个“强 IC”本来就是重叠窗口虚高出来的。</p>
+        <p style="margin-top:.5rem"><b>下次看到任何人给你看回测和 IC，先问三句：样本怎么采的？窗口重叠吗？t 值多少？</b>答不上来的，图再漂亮也不用看了。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s5">
+  <div class="sec-h"><span class="sn">05</span><h2>回测对照与过拟合演示</h2><span class="badge">含样本外检验</span></div>
+  <p class="sec-d">把上面三个因子等权合成一个信号，做成一个简单的仓位策略（信号强就多拿、信号弱就少拿），周频调仓，双边成本 0.1%。然后和“什么都不做、一直拿着”对比。<b>请特别留意最后那个参数滑杆。</b></p>
+
+  <div class="panel">
+    <div class="panel-h"><span class="panel-t">净值曲线</span>
+      <div class="ctrls" id="btCtrls">
+        <button class="tg on" data-split="all">全样本</button>
+        <button class="tg" data-split="is">样本内（前 70%）</button>
+        <button class="tg" data-split="oos">样本外（后 30%）</button>
+      </div>
+      <span class="panel-s">两条线都以起点 = 1 归一化</span></div>
+    <div class="panel-b">
+      <div class="chartwrap"><canvas id="cEq" height="240"></canvas><div class="tip" id="tipEq"></div></div>
+      <div class="legend"><span><i style="background:var(--s1)"></i>因子策略</span><span><i style="background:var(--s2)"></i>买入并持有</span></div>
+      <div class="field" style="margin-top:.8rem"><label for="pLook">信号回看窗口（这就是那个“可调参数”）</label><input type="range" id="pLook" min="20" max="360" value="180"><div class="fv" id="vLook">180 日</div></div>
+      <p class="note" id="ofNote"></p>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top:.8rem">
+    <div class="panel">
+      <div class="panel-h"><span class="panel-t">绩效对照</span><span class="panel-s" id="btRange"></span></div>
+      <div class="panel-b"><div class="scroller"><table class="t" style="min-width:0"><thead><tr><th>指标</th><th>因子策略</th><th>买入持有</th><th>差异</th></tr></thead><tbody id="btTable"></tbody></table></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-h"><span class="panel-t">仓位与回撤</span><span class="panel-s">上：策略仓位百分比　下：两者的水下回撤</span></div>
+      <div class="panel-b">
+        <div class="chartwrap"><canvas id="cPos" height="90"></canvas><div class="tip" id="tipPos"></div></div>
+        <div class="chartwrap" style="margin-top:.4rem"><canvas id="cDd" height="120"></canvas><div class="tip" id="tipDd"></div></div>
+        <div class="legend"><span><i style="background:var(--s3)"></i>仓位%</span><span><i style="background:var(--s1)"></i>策略回撤</span><span><i style="background:var(--s2)"></i>持有回撤</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="disc" style="margin-top:.9rem">
+    <h3>把参数滑杆来回拖几次，然后读这段</h3>
+    <p>你会发现总能找到一个窗口值，让策略的净值曲线漂亮不少。这就是<b>过拟合</b>：在同一份历史数据上反复试参数，试出来的“最优”不是规律，是这段历史的噪声形状。真实世界里，你只有一次机会，而且用的是未来的数据。</p>
+    <p style="margin-top:.5rem">切到<b>样本外</b>看看同一组参数的表现——通常会明显变差。这是检验一个策略是否只是被调出来的最低成本的办法，也是绝大多数“年化 200%”的截图从来不会展示的那一页。</p>
+    <p style="margin-top:.5rem"><b>还有三件回测里永远算不出来的事：</b>① 滑点和深度——回测按收盘价成交，现实里你的单会推动价格；② 幸存者偏差——已经归零下架的币不在你的数据里；③ 你自己——回撤 40% 的时候，人是会手抖的，回测不会。</p>
+  </div>
+</section>
+
+<section class="sec" id="s6">
+  <div class="sec-h"><span class="sn">06</span><h2>公式与数据来源</h2><span class="badge">全部公开算法，无自造逻辑</span></div>
+  <p class="sec-d">这一页刻意不藏任何计算。下面是每个指标的确切算法，你可以在任何地方复现它们；也可以把它们抄进 Excel 验证这页有没有算错。</p>
+  <div class="panel">
+    <div class="panel-h"><span class="panel-t">指标算法</span></div>
+    <div class="panel-b"><div class="scroller"><table class="t">
+      <thead><tr><th>指标</th><th>算法</th><th>它测不到什么</th></tr></thead>
+      <tbody>
+        <tr><td><b>SMA(n)</b></td><td class="m">最近 n 根收盘价的算术平均</td><td>任何转折——它按定义滞后 n/2 根</td></tr>
+        <tr><td><b>布林带</b></td><td class="m">SMA(n) ± k × 收盘价的 n 期标准差</td><td>“触及上轨=超买”并不成立；强趋势中价格会沿着上轨一路走</td></tr>
+        <tr><td><b>RSI(n)</b></td><td class="m">100 − 100 / (1 + 平均涨幅 / 平均跌幅)，Wilder 平滑</td><td>趋势强度。RSI 可以在 70 以上待好几个月</td></tr>
+        <tr><td><b>MACD</b></td><td class="m">EMA(12) − EMA(26)；信号线 = 该差值的 EMA(9)；柱 = 两者之差</td><td>震荡市里会反复给出假信号，因为它假设趋势存在</td></tr>
+        <tr><td><b>200 日偏离</b></td><td class="m">(收盘价 ÷ SMA200 − 1) × 100%</td><td>“偏离多少算极端”没有固定阈值，且这个阈值本身随周期漂移</td></tr>
+        <tr><td><b>已实现波动率</b></td><td class="m">最近 30 日对数收益的标准差 × √365</td><td>方向。高波动既可能是暴涨也可能是暴跌</td></tr>
+        <tr><td><b>恐惧贪婪指数</b></td><td class="m">波动率/成交量/社交热度/调查/主导率/搜索趋势的加权合成（0–100）</td><td>它本身有很大一部分成分就是价格的函数，所以和价格高度自相关</td></tr>
+        <tr><td><b>稳定币 / BTC 市值</b></td><td class="m">稳定币总市值 ÷ BTC 市值</td><td>这些稳定币是在等着入场，还是刚从别处撤退出来——数字一样，含义相反</td></tr>
+        <tr><td><b>IC（信息系数）</b></td><td class="m">因子当期值与未来 30 日收益的 Spearman 秩相关</td><td>因果。相关不是因果，而且样本重叠时它会被严重高估</td></tr>
+        <tr><td><b>夏普 / 卡玛</b></td><td class="m">年化收益 ÷ 年化波动；年化收益 ÷ |最大回撤|</td><td>肥尾。加密资产的收益分布远不是正态，夏普会系统性美化它</td></tr>
+      </tbody>
+    </table></div></div>
+  </div>
+
+  <div class="panel" style="margin-top:.8rem">
+    <div class="panel-h"><span class="panel-t">怎么把这页换成真实数据</span></div>
+    <div class="panel-b" id="howto">
+      <p style="font-size:.86rem;line-height:1.85">这个页面把全部数据放在一个叫 <code class="mono">DATA</code> 的变量里。配套的本地脚本 <code class="mono">build_dashboard.py</code> 会从公开接口拉真实历史数据，重新生成一份一模一样的页面——只是数据变成真的了。三步：</p>
+      <ol style="font-size:.86rem;line-height:1.9;padding-left:1.2rem;margin:.6rem 0 0">
+        <li>把 <code class="mono">build_dashboard.py</code> 和这个 HTML 模板放在同一个目录</li>
+        <li>运行 <code class="mono">python3 build_dashboard.py</code>（只依赖标准库，不用装任何东西）</li>
+        <li>它会生成 <code class="mono">dashboard.html</code>，双击打开就是带真实行情的同一个页面</li>
+      </ol>
+      <p class="note" style="margin-top:.7rem">数据源全部是免密钥的公开接口：CoinGecko（BTC 日线与市值）、Alternative.me（恐惧贪婪指数）、DefiLlama（稳定币总市值）。脚本会自己处理接口限流并把原始响应存一份到本地，方便你核对。</p>
+    </div>
+  </div>
+
+  <div class="disc" style="margin-top:.9rem">
+    <h3>诚实披露</h3>
+    <p>① 本页<b>不构成任何投资建议</b>，不推荐任何币种、平台或策略，也不预测价格。②「因子策略」只是一个用来演示方法论的玩具模型，它在演示数据上的表现<b>没有任何现实意义</b>，换成真实数据后大概率跑输买入持有——这正是它想说明的事。③ 所有计算都在你的浏览器里本地完成，页面不联网、不收集任何信息。④ 加密资产波动极大，本金完全亏损是真实且常见的结果；在不同法域下参与交易的合法性差异很大，请先看第一课第 08 章。</p>
+  </div>
+
+  <div class="foot">
+    配套教材：<a href="../lessons/01-basics.html" target="_blank" rel="noopener">链上第一课（零基础）</a> · <a href="../lessons/02-advanced.html" target="_blank" rel="noopener">链上进阶课（机制与安全）</a> · <a href="../lessons/03-mechanics.html" target="_blank" rel="noopener">链上机制课（BNB Chain 主线）</a>
+  </div>
+</section>
+
+</main>
+</div></div>
+</body>
+</html>

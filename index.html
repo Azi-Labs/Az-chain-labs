@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Az-chain-labs · 链上实验室</title>
+<meta name="description" content="一套面向中文读者的链上教材：三课加一个指标看板，39 个可动手拨参数的交互实验，以 BNB Chain 为主线。不讲故事、不给建议，只把机制拆开。">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="icon" href="assets/favicon.svg">
+<script src="assets/site.js?v=4" defer></script>
+<script src="assets/glossary.js?v=4" defer></script>
+<script src="assets/labs.js?v=4" defer></script>
+<script src="assets/shell.js?v=4" defer></script>
+<script src="assets/home.js?v=4" defer></script>
+</head>
+<body data-unit="" data-base="" class="home">
+
+<div class="wrap">
+<main>
+
+<header class="hero">
+  <div class="eyebrow">Az-chain-labs</div>
+  <h1>链上实验室</h1>
+  <p class="sub">不讲故事，不给建议，只做一件事：<b>把机制拆开，让你自己拨参数看它怎么变</b>。三课加一个指标看板，<b>44 个交互实验</b>，全部在浏览器里本地运行——不联网、不收集任何信息。具体例子以 <b>BNB Chain</b> 为主线。</p>
+  <div class="hero-meta">
+    <span class="tag">44 个交互实验</span>
+    <span class="tag">52 个章节</span>
+    <span class="tag">无需前置知识</span>
+    <span class="tag">事实核到 <span data-reviewed>2026-08-22</span></span>
+  </div>
+</header>
+
+<section class="home-prog" id="homeProg" hidden>
+  <div class="hp-head">
+    <span class="hp-t">总进度</span>
+    <span class="hp-n" id="hpN">—</span>
+    <button class="ghost" id="hpReset" type="button">清除进度</button>
+  </div>
+  <div class="hp-bar"><i id="hpBar"></i></div>
+  <p class="lab-note" id="hpNext"></p>
+</section>
+
+<section class="path" id="pathCards"></section>
+
+<section class="home-sec">
+  <h2>怎么用这套东西</h2>
+  <div class="steps">
+    <div class="step"><span class="sn">01</span><div><b>按顺序读</b><p>第一课假设你完全没有基础；第二课假设你读完了第一课；第三课假设你读完了第二课。跳着读也行，但正文里的交叉引用会告诉你缺了哪一块。</p></div></div>
+    <div class="step"><span class="sn">02</span><div><b>每个实验都动手拨一遍</b><p>光看结论没有意义。滑杆拖到极端值、把参数调成离谱的数字，看它什么时候崩——这才是这套材料想教的东西。做完点「标记完成」，进度会记在这台设备上。</p></div></div>
+    <div class="step"><span class="sn">03</span><div><b>用搜索跳转</b><p>按 <kbd>⌘K</kbd> 或 <kbd>/</kbd> 打开搜索，直接搜章节名或实验名。正文里带虚线下划线的术语，鼠标悬停就出解释；虚线边框的「深入」按钮点开是弹窗，讲更底层的东西，跳过不影响进度。</p></div></div>
+    <div class="step"><span class="sn">04</span><div><b>看板要换成真数据</b><p>在线看板用的是内置的可复现演示数据。想看真实行情，在 <code>dashboard/</code> 目录跑 <code>python3 build_dashboard.py</code>，同一个页面会用真实数据重新生成。</p></div></div>
+  </div>
+</section>
+
+<section class="home-sec">
+  <h2>几条说在前面的话</h2>
+  <div class="prose">
+    <div class="tip"><b>关于「以 BNB Chain 为主线」。</b>凡是能落到具体链上的例子——区块浏览器、DEX、借贷协议、真实攻击案例、测试网参数——一律用 BNB Chain 的版本。少数机制在 BNB Chain 上没有对应物（以太坊的 Rollup 分级、32 ETH 质押门槛），则保留以太坊的版本<b>并在文中明确标注</b>，不混为一谈。</div>
+    <div class="warn"><b>免责声明。</b>本站内容仅用于技术教育，<b>不构成任何投资建议</b>，不推荐任何币种、平台或策略，也不预测价格。页面中的「因子策略」等模型只是演示方法论的玩具，其表现没有任何现实意义。加密资产波动极大，<b>本金完全亏损是真实且常见的结果</b>；在不同法域下参与交易的合法性差异很大，请先读第一课第 08 章，并以当地最新官方文件与专业意见为准。</div>
+    <p class="note"><b>时效性。</b>内容事实核对到 <span data-reviewed="cn">2026 年 8 月 22 日</span>。这个领域半年就会变一次样，且不同数据源口径常有出入——文中凡是有口径分歧或无法核实的地方都已明确标注。请把每一个数字当成「需要自己复核一遍」的起点，而不是终点。</p>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>全站为纯静态页面，无构建步骤、无外部依赖，可直接双击打开或部署为静态站点。设计语言与 <a href="https://azi36.com" target="_blank" rel="noopener">azi36.com</a> 主站保持一致。</p>
+</footer>
+
+</main>
+</div>
+</body>
+</html>

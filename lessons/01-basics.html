@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>链上第一课 · Az-chain-labs</title>
+<meta name="description" content="零基础币圈入门：九个可动手的实验，从哈希、区块链、钱包私钥讲到手续费、看链、防骗与各地法律现状。">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<link rel="icon" href="../assets/favicon.svg">
+<script src="../assets/site.js?v=4" defer></script>
+<script src="../assets/glossary.js?v=4" defer></script>
+<script src="../assets/labs.js?v=4" defer></script>
+<script src="../assets/shell.js?v=4" defer></script>
+<script src="01-basics.js?v=2" defer></script>
+</head>
+<body data-unit="L1" data-base="../" class="ch-l1">
+<div class="wrap">
+<div class="layout">
+
+<nav class="rail" aria-label="本课目录">
+  <div class="rail-title">本课目录</div>
+  <div id="railList"></div>
+  <div class="rail-foot"></div>
+</nav>
+
+<main>
+
+<header class="hero">
+  <div class="eyebrow">零基础 · 边动手边看懂</div>
+  <h1>链上第一课</h1>
+  <p class="sub">币圈听起来是一堆黑话：链、钱包、私钥、Gas、市值、空投。但它们全部搭在同一件东西上——<b>一本谁都能查、谁都改不动的账本</b>。这一页用八个可以动手的小实验，把这本账本拆开给你看。</p>
+  <div class="hero-meta">
+    <span class="tag">8 个动手实验 + 全站术语表</span>
+    <span class="tag">约 25 分钟</span>
+    <span class="tag">不需要任何前置知识</span>
+    <span class="tag">不需要花一分钱</span>
+  </div>
+
+  <div class="lab" style="margin-top:2.4rem">
+    <div class="lab-head"><span class="lab-id">先试一下</span><span class="lab-title">你打的每个字，都会变成一串指纹</span></div>
+    <div class="lab-body">
+      <div class="field">
+        <label for="heroIn">随便输点什么（改一个字试试）</label>
+        <input type="text" id="heroIn" value="Jagger 转给小明 100 元">
+      </div>
+      <div class="hexout" id="heroOut">…</div>
+      <p class="lab-note">这串 64 位十六进制叫<span class="kw">哈希</span>。同样的输入永远得到同样的结果；改动一个标点，整串会彻底变样，而且没人能从结果倒推回原文。整条区块链就是靠这一个性质撑起来的——下面第一章就讲它。</p>
+    </div>
+  </div>
+</header>
+
+<section class="chap" id="c1">
+  <div class="chap-head"><span class="chap-num">第 01 章</span><h2>账本：区块链到底是什么</h2></div>
+  <div class="prose">
+    <p class="lead">先忘掉“币”。区块链首先是一本<span class="kw">账本</span>——只不过这本账不放在某家公司的服务器里，而是全世界几万台电脑各存一份，谁都能查，谁都改不动。</p>
+    <p>传统账本的信任来自机构：你的余额是多少，银行说了算，因为账在它手里。区块链换了个思路——账公开给所有人，规则写死在代码里，靠数学而不是靠某一家机构来保证没人偷偷改数字。</p>
+    <h3>一条记账的三层结构</h3>
+    <p>你在链上做的每件事，都会落成这三层里的一层：</p>
+  </div>
+
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>层</th><th>是什么</th><th>类比</th></tr></thead>
+    <tbody>
+      <tr><td><b>交易</b><br><span class="note">Transaction</span></td><td>一条记账：谁给谁、转了多少、付了多少手续费</td><td>账本上的一行</td></tr>
+      <tr><td><b>区块</b><br><span class="note">Block</span></td><td>把一段时间内的几百上千条交易打包成一页，盖上时间戳</td><td>账本的一页</td></tr>
+      <tr><td><b>链</b><br><span class="note">Chain</span></td><td>每一页都写着上一页的指纹，一页页扣死成一条链</td><td>装订好的整本账</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 01</span><span class="lab-title">哈希：数据的指纹</span></div>
+    <div class="lab-body">
+      <div class="field">
+        <label for="h1in">输入任意内容</label>
+        <textarea id="h1in">区块链是一本谁都能查、谁都改不动的账本。</textarea>
+      </div>
+      <div class="hexout" id="h1out">…</div>
+      <div class="row">
+        <button class="ghost" data-h1="区块链是一本谁都能查、谁都改不动的账本。">原文</button>
+        <button class="ghost" data-h1="区块链是一本谁都能查、谁都改不动的账本">删掉句号</button>
+        <button class="ghost" data-h1="区块链是一本谁都能查、谁都改不动的帐本。">“账”改成“帐”</button>
+      </div>
+      <p class="lab-note">这就是真的 SHA-256，和比特币用的是同一个算法（比特币算两遍）。留意三点：<b>①</b> 输入多长，结果都是 64 位；<b>②</b> 输入变一丁点，结果面目全非；<b>③</b> 你没法从这 64 位倒推回原文。所以哈希既是“指纹”，也是“封条”。</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h3>那“改不动”是怎么做到的？</h3>
+    <p>关键在于每个区块里都存着<span class="kw">上一个区块的哈希</span>。你要是想偷偷改掉第 2 页上的一笔账，第 2 页的指纹就变了，第 3 页里记的“上一页指纹”对不上，第 3 页作废；你只好把第 3 页也重算，然后第 4 页又对不上……一直到最新一页。</p>
+    <p>更狠的是，写一页的资格不是白给的：你得反复试一个随机数，直到整页的哈希碰巧以几个 0 开头。这个碰运气的过程就是<span class="kw">挖矿</span>，它把“改账”的成本从“改一个数字”抬成了“重新烧掉几百亿次计算”。下面这个实验你可以亲手试一次。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 02</span><span class="lab-title">篡改一条链，看它怎么塌</span></div>
+    <div class="lab-body">
+      <p class="lab-note">四个区块已经“挖好”了——每个的哈希都以 <code>0000</code> 开头，而且都扣着上一块。试着改掉第 1 块的账目内容，然后往后看。</p>
+      <div class="blocks" id="chainBox"></div>
+      <div class="row">
+        <button id="chainReset" class="ghost">全部重置</button>
+        <span class="lab-note" id="chainMsg"></span>
+      </div>
+      <p class="lab-note">改一个字，从它往后的每一块全部变红。想让链重新成立，你得把后面每一块<b>重新挖一遍</b>——而现实中的比特币网络此刻正在以每秒约 <b>900 EH</b>（9×10<sup>20</sup> 次哈希）的速度往前挖，你要追上并超过它才算数。“不可篡改”不是说物理上做不到，而是说贵到没人划得来。</p>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c2">
+  <div class="chap-head"><span class="chap-num">第 02 章</span><h2>钥匙：钱包、私钥、助记词、地址</h2></div>
+  <div class="prose">
+    <p class="lead">链上没有“账户密码”，也没有客服能帮你找回。你对一笔资产的全部所有权，就是你手里那把<span class="kw">私钥</span>——一串谁拿到谁就是主人的数字。</p>
+    <h3>钱包里其实没有币</h3>
+    <p>这是新手最大的误解。币始终记在链上，钱包 App 里存的只有钥匙。所以“钱包被删了”不等于币没了（有助记词就能恢复），而“助记词被人看到了”等于币已经没了（哪怕你手机还好好的）。</p>
+    <p>一整套东西是这样一层层推导出来的，方向<b>只能从左往右</b>，反过来算不回去：</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 03</span><span class="lab-title">从助记词到地址，走一遍</span></div>
+    <div class="lab-body">
+      <div class="row"><button id="genKey">生成一组演示钥匙</button><button class="ghost" id="genKey2">再来一组</button></div>
+      <div class="field"><label>① 助记词 · Mnemonic（12 个单词，人能抄下来的形式）</label><div class="hexout" id="kMnemonic">点上面的按钮开始</div></div>
+      <div class="field"><label>② 私钥 · Private Key（真正的所有权，绝不外泄）</label><div class="hexout" id="kPriv">—</div></div>
+      <div class="field"><label>③ 公钥 · Public Key（由私钥单向算出）</label><div class="hexout" id="kPub">—</div></div>
+      <div class="field"><label>④ 地址 · Address（可以随便公开，别人靠它转账给你）</label><div class="hexout" id="kAddr">—</div></div>
+      <div class="warn"><b>这是教学模拟，不是真钱包。</b>这里的数字只是为了让你看清楚“一层推一层”的结构，请<b>永远不要</b>把这套东西当真地址收款，也永远不要在任何网页里输入你真实的助记词——包括这一页。</div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h3>四种存法，风险完全不同</h3>
+  </div>
+
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>存法</th><th>钥匙在谁手里</th><th>怕什么</th><th>适合</th></tr></thead>
+    <tbody>
+      <tr><td><b>交易所账户</b><br><span class="note">托管</span></td><td>平台</td><td>平台跑路、被盗、冻结、政策变动</td><td>刚接触时的小额、短期</td></tr>
+      <tr><td><b>手机/浏览器钱包</b><br><span class="note">热钱包 · 自托管</span></td><td>你（但钥匙在联网设备上）</td><td>钓鱼签名、假 App、木马</td><td>日常小额、和链上应用交互</td></tr>
+      <tr><td><b>硬件钱包</b><br><span class="note">冷钱包 · 自托管</span></td><td>你（钥匙不联网）</td><td>助记词抄丢、买到被动过手脚的二手设备</td><td>长期、较大额</td></tr>
+      <tr><td><b>纸/钢板备份</b><br><span class="note">离线备份</span></td><td>你</td><td>火灾、水泡、被家里人翻到</td><td>助记词的最终兜底</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="prose">
+    <div class="tip"><b>三条铁律，比这一章其他内容都重要：</b><br>① 助记词只能手抄在纸上，绝不拍照、不存网盘、不发微信给自己。<br>② 任何页面、任何“客服”、任何“官方验证”要你输入助记词，100% 是骗局，没有例外。<br>③ 大额和日常分成两个钱包，日常那个只放你输得起的钱。</div>
+  </div>
+</section>
+
+<section class="chap" id="c3">
+  <div class="chap-head"><span class="chap-num">第 03 章</span><h2>转账：一笔交易是怎么走完的</h2></div>
+  <div class="prose">
+    <p class="lead">在链上转一笔钱，没有“撤回”，没有“申诉”，也没有“到账中请稍候”。你按下确认的那一刻，就已经是最终结果。所以值得先搞清楚它中间到底发生了什么。</p>
+    <ol>
+      <li><b>你签名。</b>钱包用私钥给这条交易盖章，证明“这确实是地址主人本人发的”。私钥本身不会发出去。</li>
+      <li><b>广播。</b>交易被丢进一个公开的候选池，全网都能看到——此时它还没生效，状态是 <code>pending</code>。</li>
+      <li><b>打包。</b>矿工/验证者从池子里挑交易装进下一个区块。给的手续费越高，越容易被优先挑走。</li>
+      <li><b>确认。</b>区块上链，你的交易生效。之后每多出一个新区块，就多一个“确认数”，被推翻的可能性越小。</li>
+    </ol>
+    <div class="warn"><b>三种最常见的、一旦发生就找不回来的错误：</b>地址粘贴错了一位；选错了网络（比如把币按“以太坊主网”发到了只支持“BSC”的地址）；给了一个交易所不支持的币种。任何一种，钱都会永远停在那里。<b>第一次转账，永远先转一笔极小额试试。</b></div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 04</span><span class="lab-title">Gas 费：为什么同样转账，有时几毛有时上百</span></div>
+    <div class="lab-body">
+      <p class="lab-note">手续费 = <b>Gas 用量 × Gas 单价</b>。Gas 用量由你做的事情决定（转个币便宜，跑个复杂合约贵）；Gas 单价由当下网络有多挤决定，会实时波动。<b>下拉框里除 21,000 外都是经验区间</b>（21,000 是协议固定值，其余随合约实现而异：ERC-20 转账约 45,000–65,000，Uniswap V2 约 150,000、V3 常在 180,000 以上，NFT 铸造 100,000–200,000，首次 approve 约 46,000、改额度约 29,000）。自己改数字感受一下。</p>
+      <div class="grid2">
+        <div class="field"><label for="gsAct">你要做的事（决定 Gas 用量）</label>
+          <select id="gsAct">
+            <option value="21000">转一笔 BNB / ETH — 21,000</option>
+            <option value="60000">转一笔 USDT 等代币 — 约 60,000</option>
+            <option value="150000">在 DEX 上兑换 — 约 150,000</option>
+            <option value="120000">铸造一个 NFT — 约 120,000</option>
+            <option value="46000">给合约授权 approve — 约 46,000</option>
+          </select>
+        </div>
+        <div class="field"><label for="gsPrice">Gas 单价（gwei）</label><input type="number" id="gsPrice" value="0.05" min="0" step="0.01"></div>
+        <div class="field"><label for="gsEth">主币价格（美元）</label><input type="number" id="gsEth" value="660" min="0" step="1"></div>
+        <div class="field"><label>预计手续费</label><div class="readout" id="gsOut">—</div></div>
+      </div>
+      <div class="row">
+        <button class="ghost" data-gp="0.05">BNB Chain（0.05 gwei）</button>
+        <button class="ghost" data-gp="0.05">以太坊 L2（约 0.05 gwei）</button>
+        <button class="ghost" data-gp="3">以太坊主网 · 清闲（3 gwei）</button>
+        <button class="ghost" data-gp="60">以太坊主网 · 很挤（60 gwei）</button>
+      </div>
+      <p class="lab-note">四个按钮轮流点一遍，看差多少倍。<b>BNB Chain</b> 的最低 gas 价是 <b>0.05 gwei</b>（2025 年 10 月起全网采纳，此前是 1 gwei），一笔普通转账不到 0.001 美元。<b>以太坊</b>则分两种情况：主网价格随拥堵剧烈波动，而 <span class="kw">L2</span>（Arbitrum、Base、Optimism 这类）是搭在它之上的加速层，便宜很多。<br>但要注意：<b>把资产在不同链之间搬运需要「跨链桥」，而跨链桥是历史上被盗金额最高的环节之一</b>。</p>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c4">
+  <div class="chap-head"><span class="chap-num">第 04 章</span><h2>验证：学会自己查链上</h2></div>
+  <div class="prose">
+    <p class="lead">币圈最有用的一个习惯，就是<span class="kw">不听人说，自己去链上查</span>。所有交易都是公开的，一个叫“区块浏览器”的网站就能查到任何一笔——你不需要账号，也不需要授权。</p>
+    <p>比特币看 mempool.space 或 blockchain.com，<b>BNB Chain 看 BscScan</b>，以太坊看 Etherscan——其他链基本都有对应的 xxxscan。把交易哈希、地址或区块号粘进搜索框就行。下面是一笔交易页面上你必须看懂的字段，点每一行看它的意思。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 05</span><span class="lab-title">解剖一个交易页面</span></div>
+    <div class="lab-body">
+      <div class="exp" id="expBox"></div>
+      <div class="exp-why" id="expWhy">点上面任意一行，这里会解释它是什么、以及新手为什么要盯它。</div>
+      <p class="lab-note">这是一份仿真样例，字段名和真实浏览器一致。养成三个习惯：收款后自己去查一次而不是信截图；<b>任何人发给你的“转账成功截图”都可能是 P 的</b>，但交易哈希是查得到的；签名前看清楚 To 是不是你以为的那个合约。</p>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c5">
+  <div class="chap-head"><span class="chap-num">第 05 章</span><h2>币的种类，和价格背后的那点数学</h2></div>
+  <div class="prose">
+    <p class="lead">“币”这个字底下塞了完全不同的四类东西，风险差着好几个数量级。</p>
+  </div>
+
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>类别</th><th>代表</th><th>它到底是什么</th><th>主要风险</th></tr></thead>
+    <tbody>
+      <tr><td><b>比特币</b></td><td>BTC</td><td>发行总量写死 2100 万、运行时间最长的那条链</td><td>价格波动极大，单日两位数涨跌是常态</td></tr>
+      <tr><td><b>主流公链币</b></td><td>ETH、BNB、SOL 等</td><td>某条链的“燃料”，链上做任何事都要用它付 Gas</td><td>波动 + 该链自身的技术与生态兴衰</td></tr>
+      <tr><td><b>稳定币</b></td><td>USDT、USDC 等</td><td>声称与美元 1:1 挂钩的代币，链上主要的计价和结算工具</td><td>发行方的储备和信用；脱锚不是没发生过。<b>“1:1”要看清楚背后是什么</b>：USDT 的储备并非纯现金，约八成是美国国债，另含数十亿美元的黄金、比特币和担保贷款，存在按市值波动；Tether 至今只有按季度出具的<b>时点鉴证</b>，没有完整年度审计。USDC 由持牌机构发行，储备结构更单一</td></tr>
+      <tr><td><b>山寨币 / meme 币</b></td><td>数以百万计</td><td>任何人几分钟就能发一个，绝大多数没有任何实际用途</td><td>归零是常态；很多本身就是设计好的骗局</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="prose">
+    <h3>“这个币才 0.0001 美元，涨到 1 块也就一万倍”</h3>
+    <p>这是新手最容易上钩的一句话，而它在数学上几乎总是荒谬的。决定一个币“值多少钱”的不是单价，是<span class="kw">市值 = 单价 × 流通量</span>。单价低往往只是因为发行量大。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 06</span><span class="lab-title">市值算一下就醒了</span></div>
+    <div class="lab-body">
+      <div class="grid2">
+        <div class="field"><label for="mcP">当前单价（美元）</label><input type="number" id="mcP" value="0.0001" step="any" min="0"></div>
+        <div class="field"><label for="mcS">流通量（枚）</label><input type="number" id="mcS" value="100000000000" step="any" min="0"></div>
+        <div class="field"><label for="mcT">如果它涨到（美元）</label><input type="number" id="mcT" value="1" step="any" min="0"></div>
+        <div class="field"><label>那时它的总市值需要是</label><div class="readout" id="mcOut">—</div></div>
+      </div>
+      <p class="lab-note" id="mcNote"></p>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 07</span><span class="lab-title">跌下去容易，涨回来很难</span></div>
+    <div class="lab-body">
+      <div class="grid2">
+        <div class="field"><label for="dvIn">如果它先跌了（%）</label><input type="number" id="dvIn" value="50" min="0" max="99.99" step="any"></div>
+        <div class="field"><label>要回到原价，需要涨</label><div class="readout" id="dvOut">—</div></div>
+      </div>
+      <div class="scroller"><table class="ledger" style="min-width:20rem"><thead><tr><th>跌幅</th><th>回本所需涨幅</th></tr></thead><tbody id="dvTable"></tbody></table></div>
+      <p class="lab-note">这不是观点，是算术：跌 50% 要涨 100% 才回本，跌 90% 要涨 900%。加了杠杆之后，跌 20% 就可能直接被强制平仓、本金归零——那时候涨回来多少都跟你没关系了。<b>新手不碰合约杠杆，是能救最多人的一条建议。</b></p>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c6">
+  <div class="chap-head"><span class="chap-num">第 06 章</span><h2>路径：如果你真的要开始</h2></div>
+  <div class="prose">
+    <p class="lead">前面五章都是“看懂”。这一章讲“动手”，但顺序很重要——绝大多数新手亏钱，是因为把第 4 步当成了第 1 步。</p>
+    <ol>
+      <li><b>先用 0 元跑通全流程。</b>装一个自托管钱包，抄好助记词，在某条测试网上领点测试币，给自己的另一个地址转一笔，再去区块浏览器查这笔交易。整个过程不花钱，但它能一次性把前五章全部变成肌肉记忆。</li>
+      <li><b>再决定你为什么要买。</b>写下来一句话。如果那句话是“因为它在涨”或者“某某说它要涨”，回到第 5 章重看一遍。</li>
+      <li><b>只投你完全亏光也不影响生活的钱。</b>这个数字通常比你第一反应的要小。</li>
+      <li><b>第一笔一定是小额试水。</b>小额转一次、小额提一次，跑通了再谈金额。</li>
+      <li><b>把它记下来。</b>买了什么、多少钱、为什么。半年后你会感谢自己有这个记录。</li>
+    </ol>
+    <div class="tip"><b>永远不做的四件事：</b>不借钱、不加杠杆、不把全部身家押在一个币上、不因为“再不上车就来不及了”而在五分钟内做决定。第四条制造的亏损，比前三条加起来还多。</div>
+  </div>
+</section>
+
+<section class="chap" id="c7">
+  <div class="chap-head"><span class="chap-num">第 07 章</span><h2>骗局速查</h2></div>
+  <div class="prose">
+    <p class="lead">这一章按你的要求写得短。六种套路覆盖了新手遇到的绝大多数情况，看一遍，再做下面五道题。</p>
+  </div>
+
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>套路</th><th>长什么样</th><th>一句话识别</th></tr></thead>
+    <tbody>
+      <tr><td><b>假客服 / 假官方</b></td><td>你在群里问了个问题，立刻有“客服”私聊你，要助记词或让你“同步钱包”</td><td>真官方从不私聊，更不要助记词</td></tr>
+      <tr><td><b>钓鱼签名</b></td><td>一个“领空投”页面让你签名，签完钱包被清空</td><td>签名弹窗里看不懂的授权，一律拒绝</td></tr>
+      <tr><td><b>杀猪盘</b></td><td>陌生人先谈恋爱/谈生意，再带你去某个“内部平台”，前几次都赚</td><td>能提现的小钱是鱼饵，平台是他做的</td></tr>
+      <tr><td><b>假交易所 / 假 App</b></td><td>域名少一个字母，或从链接装的 App；充值进去提不出来</td><td>永远从官方渠道核对域名，别点别人给的链接</td></tr>
+      <tr><td><b>Rug Pull（跑路盘）</b></td><td>新币暴涨几百倍，项目方一次性砸盘，币价归零</td><td>无法卖出、只能买入的币，就是笼子</td></tr>
+      <tr><td><b>蜜罐代币</b><br><span class="note">BNB Chain 重灾区</span></td><td>能买不能卖：合约里写死了黑名单、或者卖出时收 99% 手续费。因为在低手续费的链上发一个假币只要几分钱</td><td>买之前用 honeypot.is 这类工具模拟一次买卖；不开源、或 owner 权限过大的合约一律跳过</td></tr>
+      <tr><td><b>AI 冒充与深度伪造</b><br><span class="note">2025–2026 新增</span></td><td>用换脸视频、克隆语音冒充项目方、交易所客服甚至你认识的人；冒充类诈骗同比暴增约 <b>14 倍</b></td><td>视频通话也不再是身份证明——改用你们之间的暗号，或换一个渠道回拨核实</td></tr>
+      <tr><td><b>EIP-7702 委托钓鱼</b><br><span class="note">2025–2026 新增</span></td><td>把恶意授权包装成“钱包升级”“安全增强”“AI 助手授权”，一次签名就交出地址的持续执行权，之后转账不再弹窗</td><td>凡是让你“升级钱包 / 启用智能账户”的第三方页面一律拒绝；这类委托只能在钱包内部逐链关闭</td></tr>
+      <tr><td><b>保本高息 / 拉人头</b></td><td>“日息 1%”“静态收益”“推荐三人升级”</td><td>承诺固定收益的，在这里 100% 是资金盘</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 08</span><span class="lab-title">五道题，测测你会不会中招</span></div>
+    <div class="lab-body">
+      <div id="quizBox"></div>
+      <div class="row" style="border-top:1px solid var(--border-light);padding-top:.8rem">
+        <span class="readout" id="quizScore" style="font-size:1.1rem">0 / 5</span>
+        <button class="ghost" id="quizReset">重做</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <div class="warn"><b>三个必须更新的旧认知：</b><br>① <b>“钱包的交易模拟显示没问题”不再等于安全</b>——已出现专门检测模拟环境的恶意合约（业内叫 Red Pill 攻击），模拟时装作良民，你签完才发作。<br>② <b>“只要我不乱签名就安全”也不成立</b>——窃密木马不需要你签任何东西，直接偷走本地的密钥文件和剪贴板。<br>③ <b>钓鱼工具已经产业化</b>：一套 drainer 套件常常不到 500 美元，模板成百上千套，还带 30% 分成的联盟模式。你遇到的不是某个人的手艺，是一条流水线。</div>
+
+  <div class="warn"><b>如果已经中招了：</b>立刻把还没被转走的资产转到一个<b>全新的、助记词从没在任何地方输入过的</b>钱包（不要用原来那个“改密码”，私钥泄露后改什么都没用）；记下所有相关的交易哈希和地址；不要相信任何主动联系你、声称能帮你“追回资产”的人——那是针对受害者的第二轮骗局。</div>
+  </div>
+</section>
+
+<section class="chap" id="c8">
+  <div class="chap-head"><span class="chap-num">第 08 章</span><h2>各地的法律现状</h2></div>
+  <div class="prose">
+    <p class="lead">这一节不劝你也不拦你，只把公开的规则摆出来——因为同一件事，在不同地方的合法性差得非常远，而这直接决定了前面所有内容对你意味着什么。</p>
+
+    <h3>先说中国大陆</h3>
+    <p>2026 年 2 月 6 日，中国人民银行等八部门发布了<b>《关于进一步防范和处置虚拟货币等相关风险的通知》（银发〔2026〕42 号）</b>，取代 2021 年的 237 号文。和个人最相关的几条：</p>
+    <ul>
+      <li>比特币、以太币、泰达币等虚拟货币<b>不具有与法定货币等同的法律地位</b>，不应且不能作为货币在市场上流通使用。</li>
+      <li>在境内开展的虚拟货币相关业务活动属于<b>非法金融活动</b>，一律严格禁止。</li>
+      <li>任何单位和个人投资虚拟货币、现实世界资产代币及相关金融产品，<b>违背公序良俗的，相关民事法律行为无效，由此引发的损失由其自行承担</b>。</li>
+      <li>境外机构和个人以任何形式非法向境内主体提供虚拟货币相关服务，同样属于非法金融活动；明知而提供协助的境内方面要承担法律责任。</li>
+      <li>境内开展“现实世界资产代币化（RWA）”同样被禁止，除非经业务主管部门依法依规同意、依托特定金融基础设施开展。</li>
+    </ul>
+    <div class="warn"><b>翻成大白话：</b>持有本身在司法实践中通常被当作“特定的虚拟商品”，但一旦出了纠纷——被骗、被平台吞了、和人对簿公堂——你很可能会听到“民事法律行为无效、损失自行承担”。也就是说，<b>这条赛道上没有兜底，出事没人管</b>。此外，参与场外买卖还有另一重现实风险：收到涉诈涉赌资金导致银行卡被冻结，这在近几年非常常见。</div>
+
+    <h3>再看几个主要法域，散户视角</h3>
+    <p>下面这张表回答的是同一个问题：<b>在当地，一个普通人实际能做什么、不能做什么。</b></p>
+  </div>
+
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>法域</th><th>能不能合法买卖</th><th>散户实际会撞上的限制</th><th>税</th></tr></thead>
+    <tbody>
+      <tr><td><b>中国大陆</b></td><td><b>不能</b></td><td>境内业务活动属非法金融活动；境外平台向境内提供服务同样违规；投资的民事法律行为无效、损失自担</td><td>—</td></tr>
+      <tr><td><b>中国香港</b></td><td>能</td><td>13 家持牌平台面向散户，另有现货 BTC/ETH ETF；散户只能买“合资格大市值且发行满 12 个月”的币（<b>持牌发行人发行的稳定币不受 12 个月限制</b>）；稳定币只能买金管局持牌发行人的——2026 年 4 月 10 日首批只发了 <b>2 张</b>牌（汇丰、渣打系合资），第二批金管局明确“尚未决定时间”</td><td>本页未核实</td></tr>
+      <tr><td><b>美国</b></td><td>能，渠道最多</td><td>现货 ETF 覆盖面最广（2025 年 9 月 17 日起走通用上市标准；<b>首只现货 BNB ETP 已于 2026 年 5 月 28 日在纳斯达克上市</b>）；SEC 与 CFTC 2026 年 3 月 17 日发布联合解释，把代币分成五类；GENIUS Act 已签署，生效日为<b>终局规则发布后 120 天或 2027 年 1 月 18 日，孰早</b>；配套规则仍在制定中——财政部 2026 年 8 月 17 日就发行人许可等核心条款发布了征求意见稿（60 天评论期），离终局规则还有一步。<b>市场结构法案 CLARITY Act 仍未通过</b>——8 月 8 日参议院休会前提出了动议但未表决，程序性投票已排到 <b>9 月 15 日</b>，需 60 票</td><td><b>最痛的一项</b>：按财产课税，<b>每一笔处置（含币币兑换、用币消费）都是应税事件，且没有任何小额免税</b>。1099-DA 的口径要分清：2026 年初寄发的首批表格<b>只报总收入、不含成本基础</b>；成本基础适用于 2026 年及以后发生的交易，2027 年初才随表报送</td></tr>
+      <tr><td><b>欧盟</b></td><td>能，但只能用持牌平台</td><td>MiCA 过渡期已于 2026 年 7 月 1 日<b>全部结束</b>，无牌平台不得服务欧盟客户。<b>最直观的后果：币安于 2026 年 6 月 24 日撤回了 MiCA 牌照申请，7 月 1 日起停止向欧盟用户提供新服务</b>（新挂单、入金、注册、理财与质押全停，提现仍开放）。另外 Tether 未取得授权，<b>USDT 在合规平台上已下架</b>（自己持有不违法）</td><td>DAC8 自 2026 年 1 月 1 日起收集数据</td></tr>
+      <tr><td><b>新加坡</b></td><td>能，但被刻意“去刺激化”</td><td>不得用<b>本地发行</b>的信用卡/签帐卡付款（境外发行的除外），也不得为散户购买提供任何信贷便利；平台不得给注册、推荐、交易奖励；交易前须通过风险认知评估；<b>散户不能质押、不能出借赚息，也不能杠杆交易</b></td><td>本页未核实</td></tr>
+      <tr><td><b>日本</b></td><td>能</td><td>修正案已于 2026 年 <b>7 月 15 日通过、7 月 23 日公布</b>，把加密资产从资金结算法移入《金融商品交易法》，引入内幕交易禁止与发行方披露义务。施行日为<b>公布后一年内、即最迟 2027 年 7 月，具体由政令确定</b>；现货 ETF 尚不存在，法律基础要等移管施行</td><td><b>仍是杂所得累进，含住民税最高约 55%</b>；<b>20.315% 的申报分离课税</b>要另立法，预计自 2028 年分所得起适用</td></tr>
+      <tr><td><b>韩国</b></td><td>能，须实名银行账户</td><td><b>法人账户已于 2026 年 1 月解禁</b>，结束九年禁令：约 3,500 家上市公司及注册专业投资法人可开实名账户，但设三重限制——年投资额不超过自有资本的 5%、仅限主要交易所市值前 20 的币种（明确排除迷因币）、大额委托须拆单分批。无本地现货 ETF，券商也已停止新买入境外比特币现货 ETF</td><td><b>2027 年 1 月 1 日起 20%+2% 分离课税</b>，年度基本扣除 250 万韩元。<b>但有变数</b>：废止该项课税的法案已于 2026 年 7 月底提交小委员会审议，第四次推迟并非不可能</td></tr>
+      <tr><td><b>阿联酋 / 迪拜</b></td><td>能</td><td>VARA、ADGM、DIFC 各自发牌；VARA 把“合格投资者”门槛抬到净资产 350 万迪拉姆，进阶产品散户够不到；<b>算法稳定币明令禁止</b>；境外稳定币基本只能用于买币，不能当日常支付</td><td>个人投资收益一般不征直接税；虚拟资产转让/兑换免增值税</td></tr>
+      <tr><td><b>英国</b></td><td>能，还能买加密 ETN</td><td>2025 年 10 月起解除零售买加密 ETN 的禁令，但<b>零售加密衍生品仍然禁止</b>，且 ETN 无存款保障；真正完整的监管制度要到 <b>2027 年 10 月 25 日</b>才生效</td><td>自 2026 年 1 月 1 日起实施 CARF 报送</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="prose" style="margin-top:1.2rem">
+    <div class="warn"><b>一条几乎所有人都低估的全球变化：税务信息正在联网。</b>《加密资产报告框架》（CARF）与欧盟的 DAC8 已在<b>首批 48 个法域</b>于 <b>2026 年 1 月 1 日起开始收集数据，2027 年进行首次跨境交换</b>；另有 27 个法域 2028 年首次交换，美国承诺 2029 年参与，累计作出实施承诺的法域约 <b>76 个</b>。也就是说，“换个平台、换个地方就没人知道”这个假设，从 2027 年起基本不成立了。</div>
+    <p class="note">以上为公开政策要点的转述，<b>已于 <span data-reviewed="cn">2026 年 8 月 22 日</span>逐条复核</b>（美国 CLARITY 进展、1099-DA 口径、日本施行时点、韩国法人账户解禁、CARF 法域数等多处已按最新情况修订），不构成法律或税务意见。政策变动很快，且个人的具体情况（税务居民身份、资金来源、交易性质）会改变结论——涉及实际决定请以最新官方文件和当地专业人士的意见为准。</p>
+  </div>
+</section>
+
+<section class="chap" id="c-next">
+  <div class="chap-head"><span class="chap-num">下一步</span><h2>想更深入？</h2></div>
+  <div class="prose">
+    <p class="lead">第一课到这里就完整了：你已经知道账本怎么运转、钥匙意味着什么、一笔交易怎么走完、怎么自己上链验证、以及骗子最常用的几种套路。</p>
+    <p>如果你想知道<b>它凭什么成立、以及它在哪里会碎</b>——默克尔树、共识机制、EVM 与 Rollup、AMM 的定价公式、清算线怎么算、签名钓鱼到底怎么得手的——第二课把这些拆开讲了，另外附一份 0 成本的测试网跟做清单。</p>
+    <p style="display:flex;gap:.5rem;flex-wrap:wrap"><a class="tag" style="font-size:.9rem;padding:.5rem .9rem;display:inline-block;text-decoration:none;border-color:var(--ok);color:var(--ok)" href="02-advanced.html" target="_blank" rel="noopener">→ 链上进阶课（第二课）</a><a class="tag" style="font-size:.9rem;padding:.5rem .9rem;display:inline-block;text-decoration:none" href="03-mechanics.html" target="_blank" rel="noopener">→ 链上机制课（第三课，BNB Chain）</a></p>
+  </div>
+</section>
+
+<section class="chap" id="c9">
+  <div class="chap-head"><span class="chap-num">附录</span><h2>黑话对照表</h2></div>
+  <div class="prose">
+    <p class="lead">三课共用一份词表，看不懂某个词的时候回到这里。正文里带虚线下划线的术语，鼠标悬停也会直接出解释。输入任意关键字筛选。</p>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">附录</span><span class="lab-title">全站术语表</span></div>
+    <div class="lab-body">
+      <div class="field"><label for="glIn">筛选</label><input type="text" id="glIn" placeholder="比如：gas、私钥、空投"></div>
+      <div class="gl" id="glBox"></div>
+      <p class="lab-note" id="glNone" style="display:none">没有匹配的词条。</p>
+    </div>
+  </div>
+</section>
+
+
+
+
+<footer class="foot">
+  <p><b>关于这一页。</b>内容面向零基础读者，讲的是运行原理和自我保护，不包含任何投资建议、买卖推荐或收益预期。页面上所有实验都在你自己的浏览器里本地运行，不联网、不收集任何信息——你输入的任何内容都不会离开这台设备。</p>
+  <p>系列：<a href="02-advanced.html" target="_blank" rel="noopener">链上进阶课</a> · <a href="03-mechanics.html" target="_blank" rel="noopener">链上机制课（以 BNB Chain 为主线）</a> · <a href="../dashboard/indicator-lab.html" target="_blank" rel="noopener">指标读法实验室</a></p>
+  <p><b>本页已于 <span data-reviewed="cn">2026 年 8 月 22 日</span>整体复核一轮</b>（各法域监管、比特币全网算力、gas 用量区间、稳定币储备、新型骗局等多处已按最新数据修订）。第 08 章的政策要点来自 <a href="https://finance.sina.com.cn/money/forex/forexinfo/2026-02-07/doc-inhkyrif4136760.shtml" target="_blank" rel="noopener">《关于进一步防范和处置虚拟货币等相关风险的通知》（银发〔2026〕42 号）全文</a> 及 <a href="https://www.elawcn.com/rule/2026/0207/1737.html" target="_blank" rel="noopener">通知与答记者问</a>。加密资产价格波动剧烈，本金完全亏损是真实且常见的结果。</p>
+</footer>
+
+</main>
+</div>
+</div>
+</body>
+</html>

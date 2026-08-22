@@ -1,0 +1,20 @@
+.DS_Store
+Thumbs.db
+node_modules/
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+
+# build_dashboard.py 的产物
+dashboard/dashboard.html
+dashboard/raw/
+
+# 密钥类文件，任何情况下不进仓库
+.env
+.env.*
+*.key
+*.pem
+*.p12
+id_rsa
+id_ed25519

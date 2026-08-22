@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>链上机制课 · Az-chain-labs</title>
+<meta name="description" content="以 BNB Chain 为主线：合约存储与漏洞、蜜罐与 rug pull、资金费率与清算级联、杠杆的破产数学，19 个模拟器。">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<link rel="icon" href="../assets/favicon.svg">
+<script src="../assets/site.js?v=4" defer></script>
+<script src="../assets/glossary.js?v=4" defer></script>
+<script src="../assets/labs.js?v=4" defer></script>
+<script src="../assets/shell.js?v=4" defer></script>
+<script src="03-mechanics.js?v=3" defer></script>
+</head>
+<body data-unit="L3" data-base="../" class="ch-l3">
+<div class="wrap"><div class="layout">
+
+<nav class="rail" aria-label="本课目录">
+  <div class="rail-title">本课目录</div>
+  <div id="railList"></div>
+  <div class="rail-foot"></div>
+</nav>
+
+<main>
+
+<header class="hero">
+  <div class="eyebrow">第三课 · 原理与模拟</div>
+  <h1>链上机制课</h1>
+  <p class="sub">这一课不教你怎么做，只拆开给你看<b>它是怎么运转的、以及它在哪个环节会失效</b>。具体例子一律落在 <b>BNB Chain</b> 上——BscScan、PancakeSwap、Venus、BSC 上真实发生过的攻击；只有当某个机制在 BNB Chain 上没有对应物时（比如以太坊的 Rollup 分级、32 ETH 质押），才保留以太坊的版本<b>并明确标注</b>。十九章，19 个可以自己动手拨参数的实验。<b>全程只讲原理与模拟，不含实战操作，也不含任何投资建议。</b></p>
+  <div class="hero-meta">
+    <span class="tag">21 个交互实验</span>
+    <span class="tag">以 BNB Chain 为主线</span>
+    <span class="tag">建议先读完第二课</span>
+    <span class="tag">事实核到 <span data-reviewed>2026-08-22</span></span>
+  </div>
+  </header>
+
+<div class="part">
+  <span class="pn">PART I</span><h2>合约层</h2>
+  <p class="pd">九章。合约不是魔法，它是一台状态机 + 一张 32 字节一格的表。看懂这两样，绝大多数“黑客攻击”的新闻你就能自己读懂了。BNB Chain 是 EVM 兼容链，所以这一部分的原理与以太坊完全通用——不同的是它上面跑着什么、以及出过什么事。</p>
+</div>
+
+<section class="chap" id="c0" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">01</span><h3>先把这条链的参数摆出来</h3></div>
+  <div class="prose">
+    <p class="lead">后面所有例子都落在 BNB Chain 上，所以先花两分钟把它的底盘看清楚。它是一条 <b>EVM 兼容链</b>——意思是以太坊上的合约代码几乎原样能跑，第 02 到 07 章讲的存储布局、事件、重入、代理，在两条链上<b>逐字通用</b>。真正不同的是共识、速度、成本，和上面跑着什么。</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>参数</th><th>BNB Smart Chain</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>Chain ID</td><td class="m"><b>56</b>（测试网 97）</td><td>钱包里加网络时认的就是这个数字</td></tr>
+      <tr><td>原生代币</td><td class="m">BNB</td><td>最小单位仍叫 wei，1 BNB = 10<sup>18</sup> wei，和以太坊一致</td></tr>
+      <tr><td><b>出块时间</b></td><td class="m"><b>0.45 秒</b></td><td><b>这个值变过四次，网上大量资料是过时的</b>：3s → 1.5s（2025-04 Lorentz）→ 0.75s（2025-06 Maxwell）→ <b>0.45s（2026-01-14 Fermi）</b></td></tr>
+      <tr><td>共识</td><td class="m">PoSA</td><td>权益证明 + 权威证明的混合。<b>45 个活跃验证者</b>（21 个 Cabinet + 24 个 Candidate），每个 epoch 从中选 21 个出块，每天 00:00 UTC 按质押量重选</td></tr>
+      <tr><td>最终性</td><td class="m"><b>约 1 秒（2 个区块）</b></td><td>快速最终性机制：≥2/3 验证者正常投票时，2 个区块即最终确定。对比比特币的概率性确认，这是完全不同的模型</td></tr>
+      <tr><td>最低 gas 价格</td><td class="m"><b>0.05 gwei</b></td><td>2025 年 10 月起全网采纳，此前是 1 gwei——<b>降了 20 倍</b></td></tr>
+      <tr><td>单笔交易 gas 上限</td><td class="m"><b>16,777,216</b>（2<sup>24</sup>）</td><td>2026-04-28 Mendel 升级引入，超过就在验证阶段被拒</td></tr>
+      <tr><td>EVM 版本</td><td class="m"><b>Osaka</b></td><td>已实现 EIP-4844 blob、EIP-7702、EIP-1153 瞬态存储、secp256r1 预编译等</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <h4>一笔交易到底多少钱</h4>
+    <p>按 0.05 gwei 算，BNB Chain 上的成本大致是这样（gas 用量是经验值，随合约实现而异）：</p>
+  </div>
+  <div class="scroller">
+  <table class="t narrow">
+    <thead><tr><th>操作</th><th>gas 用量</th><th>约合</th></tr></thead>
+    <tbody>
+      <tr><td>普通 BNB 转账</td><td class="m">21,000</td><td class="m">不到 0.001 美元</td></tr>
+      <tr><td>BEP-20 代币转账</td><td class="m">51,000–65,000</td><td class="m">约 0.002 美元</td></tr>
+      <tr><td>PancakeSwap V2 兑换</td><td class="m">130,000–160,000</td><td class="m">约 0.005 美元</td></tr>
+      <tr><td>V3 / Infinity 兑换</td><td class="m">180,000–250,000</td><td class="m">约 0.006–0.008 美元</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <div class="warn"><b>但便宜本身就是一种风险。</b>这条链的手续费低到可以忽略，直接后果是<b>发一个骗子代币的成本也低到可以忽略</b>——部署一个合约加建流动性池只要几分钱。这正是第 08 章要讲的：在被识别出的疑似 rug pull 里，BNB Chain 上的数量是以太坊的十倍以上。<b>低门槛对建设者和对骗子是同一个低门槛。</b></div>
+    <h4>它现在有多大</h4>
+    <p>截至 2026 年 8 月：链上锁仓约 <b>53.8 亿美元，在所有公链里排第三</b>（与 Solana、Base 差距在 1% 以内，会来回换位）；日活跃地址约 <b>229 万</b>，日交易约 <b>1970 万笔</b>，稳定币市值约 134 亿美元、其中 USDT 占近七成。历史峰值出现在 2025 年 10 月 5 日，单日 3100 万笔。</p>
+    <div class="tip"><b>顺带认识一下这条链上的“主角”</b>——后面各章会反复用到：区块浏览器 <b>BscScan</b>；最大的 DEX <b>PancakeSwap</b>（当前主力版本 Infinity，V2/V3 仍在运行）；最大的借贷协议 <b>Venus</b>（Compound 分叉）；最大的流动性质押 <b>Lista DAO</b>；撤销授权用 <b>revoke.cash</b> 或 BscScan 的 Token Approvals 页。<br>另外还有一条 L2 叫 <b>opBNB</b>（Chain ID 204），它是个很有意思的反例：日活跃地址 121 万、日交易 285 万笔，但 DeFi 锁仓只有约 113 万美元、一天的手续费收入只有 64 美元——<b>极高的活动量，极低的金融沉淀</b>。这提醒我们：活跃地址数和资金规模是两个可以完全脱钩的指标。</div>
+  </div>
+</section>
+
+<section class="chap" id="c1" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">02</span><h3>存储布局：一行代码省两万 gas</h3></div>
+  <div class="prose">
+    <p class="lead">合约的永久存储是一张巨大的表，每一格固定 <b>32 字节</b>，编号从 0 开始。Solidity 会尽量把小变量塞进同一格——但它<b>只按你写的顺序从前往后塞，不会替你重排</b>。于是变量的声明顺序，直接决定了这个合约每次写入要花多少钱。</p>
+    <h4>打包规则（官方文档原文的四条）</h4>
+    <ol>
+      <li>槽内第一个元素<b>低位对齐</b>；</li>
+      <li>值类型只占它需要的字节数；</li>
+      <li>如果剩余空间放不下下一个元素，它<b>整个挪到下一槽，绝不跨槽切开</b>；</li>
+      <li><b>struct 和数组总是新开一槽</b>，紧跟在它们后面的元素也必须新开一槽。</li>
+    </ol>
+    <p>会被打包的：<code>bool</code>(1)、<code>uint8..uint248</code>、<code>address</code>(20)、<code>bytes1..31</code>、小 <code>enum</code>(1)。<b>不会</b>与前后共槽的：<code>uint256</code>/<code>bytes32</code>（自己就占满）、<code>struct</code>、数组、<code>mapping</code>。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 01</span><span class="lab-title">调一下变量顺序，看它占几个槽</span></div>
+    <div class="lab-body">
+      <p class="lab-note">用上下箭头调整声明顺序，右边实时算出布局。默认这组是<b>最差顺序</b>，试着把两个 <code>uint128</code> 排到一起。</p>
+      <div class="grid2">
+        <div>
+          <div class="mono" style="font-size:.68rem;letter-spacing:.1em;color:var(--text-3);text-transform:uppercase;margin-bottom:.3rem">声明顺序</div>
+          <div class="varlist" id="slVars"></div>
+          <div class="row" style="margin-top:.5rem">
+            <button class="ghost" id="slBest">自动排成最优</button>
+            <button class="ghost" id="slReset">恢复默认</button>
+          </div>
+        </div>
+        <div>
+          <div class="mono" style="font-size:.68rem;letter-spacing:.1em;color:var(--text-3);text-transform:uppercase;margin-bottom:.3rem">实际存储布局</div>
+          <div class="slotbox" id="slSlots"></div>
+          <div class="grid2" style="margin-top:.6rem">
+            <div class="field"><label>占用槽数</label><div class="readout" id="slCount">—</div></div>
+            <div class="field"><label>首次全量写入约需</label><div class="readout" id="slGas">—</div></div>
+          </div>
+        </div>
+      </div>
+      <p class="lab-note" id="slMsg"></p>
+      <div class="tip"><b>mapping 和动态数组的位置是算出来的，不是排出来的。</b>声明在槽 <code>p</code> 的 <code>mapping(K=>V) m</code>，<code>m[k]</code> 的值在 <code>keccak256(h(k) ‖ p)</code>（key 与 p 各补齐到 32 字节后拼接）。声明在槽 <code>p</code> 的动态数组，<b>槽 p 里存的是长度</b>，元素从 <code>keccak256(p)</code> 开始往后排。所以「读一个合约的某个用户余额」，你得先算哈希才知道去哪一格读。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c2" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">03</span><h3>BEP-20 只是一张表加六个函数</h3></div>
+  <div class="prose">
+    <p class="lead">“代币”这个词让人以为链上有什么东西被造出来了。没有。一个 BEP-20 代币的全部实质，就是<b>一个 <code>mapping(address => uint256) balances</code>，外加大家约定俗成的六个函数名</b>。转账就是一个数字减小、另一个数字增大。</p>
+    <p><b>先说清楚 BEP-20 和 ERC-20 是什么关系</b>：BEP-20 就是 BNB Chain 上对 ERC-20 的沿用，接口完全一致——同样的六个必需函数、同样的两个事件、同样的函数选择器。所以下面这张表在两条链上一模一样，你在以太坊学的代币知识可以原样搬过来。差别只在生态层面（谁在用、跑在哪个 DEX 上），不在标准层面。</p>
+    <p>标准要求的六个函数，以及它们真实的<span class="kw">函数选择器</span>（函数签名 keccak256 哈希的前 4 字节）：</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>函数</th><th>选择器</th><th>它做什么</th></tr></thead>
+    <tbody>
+      <tr><td class="m">totalSupply()</td><td class="m">0x18160ddd</td><td>返回总量。注意这只是个数字，发行方随时可以再 mint</td></tr>
+      <tr><td class="m">balanceOf(address)</td><td class="m">0x70a08231</td><td>查表</td></tr>
+      <tr><td class="m">transfer(address,uint256)</td><td class="m">0xa9059cbb</td><td>把自己的数字减一点，给别人加一点</td></tr>
+      <tr><td class="m">approve(address,uint256)</td><td class="m">0x095ea7b3</td><td>在 allowances 表里记一笔额度</td></tr>
+      <tr><td class="m">transferFrom(address,address,uint256)</td><td class="m">0x23b872dd</td><td>凭额度替别人转账，同时扣减额度</td></tr>
+      <tr><td class="m">allowance(address,address)</td><td class="m">0xdd62ed3e</td><td>查额度表</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1rem">
+    <div class="warn"><b><code>name()</code>、<code>symbol()</code>、<code>decimals()</code> 是可选的</b>，标准原文明确写着「其他合约不得预期这些值存在」。所以「这个币在钱包里显示成 USDT」<b>完全说明不了任何问题</b>——任何人都能部署一个 symbol 是 USDT 的合约，那只是一个字符串。这就是假代币的全部技术含量。</div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 02</span><span class="lab-title">一个能跑的 BEP-20 状态机</span></div>
+    <div class="lab-body">
+      <p class="lab-note">下面是一份真实实现的行为。执行操作，看两张表怎么变、以及会 emit 出什么事件。注意 <code>transferFrom</code> 会<b>同时</b>动余额表和额度表。</p>
+      <div class="grid2">
+        <div class="fig"><div class="fig-t">balances</div><div class="fig-s">mapping(address =&gt; uint256)</div>
+          <div class="scroller"><table class="t narrow"><thead><tr><th>地址</th><th>余额</th></tr></thead><tbody id="tkBal"></tbody></table></div></div>
+        <div class="fig"><div class="fig-t">allowances</div><div class="fig-s">mapping(owner =&gt; mapping(spender =&gt; uint256))</div>
+          <div class="scroller"><table class="t narrow"><thead><tr><th>owner → spender</th><th>额度</th></tr></thead><tbody id="tkAllow"></tbody></table></div></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label for="tkOp">操作</label><select id="tkOp">
+          <option value="transfer">Alice 调 transfer(to, amount)</option>
+          <option value="approve">Alice 调 approve(spender, amount)</option>
+          <option value="transferFrom">Carol 调 transferFrom(Alice, to, amount)</option>
+        </select></div>
+        <div class="field"><label for="tkWho">对方地址</label><select id="tkWho">
+          <option>Bob</option><option>Carol</option><option>Dave</option>
+        </select></div>
+        <div class="field"><label for="tkAmt">数量</label><input type="number" id="tkAmt" value="100" min="0" step="10"></div>
+      </div>
+      <div class="row"><button id="tkGo">执行</button><button class="ghost" id="tkReset">重置</button></div>
+      <div class="log" id="tkLog"></div>
+      <p class="lab-note">试一次「Carol 调 transferFrom」而<b>没有先 approve</b>——会 revert。这就是第二课讲的授权机制在合约内部的样子：<b>额度是一张表里的一个数字，approve 就是往那格里写数</b>。写成无限大，那格就永远够用。</p>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c3" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">04</span><h3>事件日志：合约“说”了什么</h3></div>
+  <div class="prose">
+    <p class="lead">链上转账不会自动产生一条“转账记录”。你在 BscScan 上看到的那些漂亮的 Transfer 列表，全部来自合约<b>主动 emit 的事件</b>。合约不 emit，链上就查不到；合约乱 emit，你就会被骗。</p>
+    <h4>编码规则</h4>
+    <ul>
+      <li><b>topics[0]</b> = 事件签名的 keccak256。签名里用的是<b>规范类型名、不含变量名和空格</b>——是 <code>Transfer(address,address,uint256)</code>，不是 <code>Transfer(address _from, ...)</code>；<code>uint</code> 必须写成 <code>uint256</code>。</li>
+      <li><b>indexed 参数</b>进 topics，<b>最多 3 个</b>（EVM 的 LOG 指令最多 4 个 topic，topic0 被签名哈希占了）。</li>
+      <li><b>非 indexed 参数</b>按标准 ABI 编码拼进 <code>data</code>。</li>
+      <li>关键陷阱：<b>动态类型（string、bytes、数组、struct）被 indexed 时，topic 里存的是它的哈希，原值永久拿不回来。</b></li>
+    </ul>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 03</span><span class="lab-title">手动解一条 Transfer 日志</span></div>
+    <div class="lab-body">
+      <p class="lab-note">这是一条真实格式的 BEP-20 转账日志（格式与以太坊上的 ERC-20 完全相同）。点每一行看它是什么。</p>
+      <div id="evBox"></div>
+      <div class="tip" id="evWhy" style="min-height:3.4rem">点上面任意一行。</div>
+      <div class="grid2">
+        <div class="field"><label>解出来的转账金额（原始整数）</label><div class="hexout" id="evRaw">—</div></div>
+        <div class="field"><label>按 decimals=6 换算</label><div class="readout" id="evHuman">—</div></div>
+      </div>
+      <div class="warn"><b>两个必须记住的反直觉事实：</b><br>① 一个合约可以<b>转走你的 ETH 却不 emit 任何事件</b> —— 只看日志的分析会漏掉它；<br>② 一个合约也可以 <b>emit 一条完美的 Transfer 事件却什么都没转</b> —— 假代币的标准做法就是这个，让你在 BscScan 上看到“收到了 100000 USDT”。<b>日志是合约的自述，不是事实。</b><br>③ 更进一步：<b>蜜罐合约会在你卖出时把你的余额悄悄改掉却不 emit 任何事件</b>，于是浏览器上显示的余额和真实存储里的值对不上。第 08 章会拆开演示。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c4" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">05</span><h3>重入：钱是怎么被同一笔请求取走三次的</h3></div>
+  <div class="prose">
+    <p class="lead">这是最有名的一类漏洞，原理却只有一句话：<b>你在把余额清零之前，先把控制权交给了对方</b>。而在以太坊上，「给对方转一笔钱」和「把控制权交给对方」是同一件事——Solidity 官方文档的原话是：「合约 A 与合约 B 的任何交互、以及任何 Ether 转移，都会把控制权交给 B。」</p>
+    <h4>正确的顺序：Checks-Effects-Interactions</h4>
+    <p>官方表述里最关键的是最后半句：外部调用必须发生在<b>所有计划中的状态变更都已经写入存储之后</b>。不是「写完大部分」，是全部。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 04</span><span class="lab-title">对一个金库发起重入</span></div>
+    <div class="lab-body">
+      <div class="row">
+        <button class="ghost on" data-vault="bad">有漏洞的版本</button>
+        <button class="ghost" data-vault="cei">CEI 修复版</button>
+        <button class="ghost" data-vault="guard">加了重入锁</button>
+      </div>
+      <div class="fig"><div class="fig-t" id="vaultTitle">withdraw() 的实现</div><div class="fml" id="vaultCode"></div></div>
+      <div class="grid3">
+        <div class="field"><label>金库总余额</label><div class="readout" id="vTotal">—</div></div>
+        <div class="field"><label>攻击者账面存款</label><div class="readout" id="vRecord">—</div></div>
+        <div class="field"><label>攻击者实际到手</label><div class="readout bad" id="vGot">—</div></div>
+      </div>
+      <div class="row"><button class="danger" id="vAttack">发起攻击</button><button class="ghost" id="vReset">重置</button></div>
+      <div class="log" id="vLog"></div>
+      <p class="lab-note">有漏洞的版本里，攻击者只存了 10，却能把整个金库掏空——因为余额清零那行写在了转账之后，每次回调进来时读到的都还是 10。切到另外两个版本再打一次：CEI 版在第二次进入时余额已经是 0，重入锁则直接 revert。</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <div class="warn"><b>三条 2026 年必须更新的旧经验：</b><br>
+    ① <b>「用 <code>transfer()</code> 就能防重入」已经是错的。</b>它依赖硬编码的 2300 gas 补贴，而 EVM 的 gas 定价被改过多次（EIP-1884 就一夜之间让大量依赖它的收款逻辑失效）。Solidity 已在 0.8.31 正式弃用 <code>transfer()</code> 和 <code>send()</code>，计划在 0.9.0 移除，官方推荐改用 <code>call</code> + 自行做重入保护。<br>
+    ② <b>重入锁只锁得住同一个合约内的函数。</b>跨合约重入和<b>只读重入</b>绕得过去——攻击者不重入你被锁的函数，而是在回调里去读你的 <code>getVirtualPrice()</code> 之类的 view 函数，那一刻你的状态正处在中间态。<br>
+    ③ <b>重入已经不是头号威胁了。</b>OWASP 智能合约 Top 10 的 2026 版里，它排到了<b>第 8 位</b>；前四位是访问控制、业务逻辑、<b>价格预言机操纵</b>、闪电贷辅助攻击。</div>
+    <div class="tip"><b>2026 年的三层防御：</b>① 架构层用 CEI；② 工具层用 <code>ReentrancyGuardTransient</code>（基于 EIP-1153 瞬态存储，成本约 100 gas，交易结束自动清零，主网和绝大多数 L2 都已支持）；③ 资金层用<b>提款模式</b>（pull over push）——把转账的发起权交给收款方，从根上消灭「我的代码正跑在别人的合约里」这个状态。</div>
+    <h4>重入在 BNB Chain 上的现状</h4>
+    <p>说个可能反直觉的事实：<b>重入在 BSC 上已经不是主流手法了。</b>翻 2025–2026 年 BNB Chain 的事故记录，明确被归类为重入的案例是 Joe Agent（2026 年 5 月 27 日 22:41 UTC，即北京时间 5 月 28 日清晨，约 4.5 万美元）——金额小到几乎不值得单独报道。同期 BSC 上的大额损失，全部来自访问控制、预言机操纵和钓鱼。</p>
+    <p>那为什么还要花一整章讲它？因为<b>它的思维模型是通用的</b>：「你在把账改完之前就把控制权交出去了」。第 06 章的预言机操纵、第 09 章那些访问控制事故，本质上都是同一类错误的变体——<b>在一个不一致的中间状态下，让外部世界介入了。</b></p>
+    <p class="note">跨链的经典大案可以看 GMX v1（2025 年 7 月，4200 万美元，<b>发生在 Arbitrum 上</b>）：攻击者重入后，空头持仓列表已更新、而全局空头均价没跟着更新——两个本该同时变的状态被外部调用劈成了两半，资产净值随之算错。它不是「忘了加锁」，而是「状态更新被打断成两半」，这是 CEI 违反最纯粹的形态。</p>
+  </div>
+</section>
+
+<section class="chap" id="c5" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">06</span><h3>预言机操纵：把现货价当真理的代价</h3></div>
+  <div class="prose">
+    <p class="lead">合约看不见链外的世界。它想知道「一个 ETH 值多少 USDC」，只能问某个数据源。如果那个数据源是<b>一个链上 AMM 池子的当前价格</b>，那么它就不是在读取价格，它是在读取<b>任何人都能用钱推动的一个数字</b>。</p>
+    <p>攻击的三步几乎是模板化的：</p>
+    <ol>
+      <li>借一大笔钱（闪电贷：同一笔交易内借出并还清，无需抵押，失败则整笔回滚——所以攻击者的资金门槛几乎为零）；</li>
+      <li>在池子里做一笔巨额兑换，把价格<b>瞬间推到离谱的位置</b>；</li>
+      <li>在这个价格还没恢复的同一笔交易里，去借贷协议按虚高的抵押品估值借出真实资产，然后还掉闪电贷、拿走差额。</li>
+    </ol>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 05</span><span class="lab-title">用闪电贷把一个池子打偏</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="omX">池中 TOKEN</label><input type="number" id="omX" value="10000" min="100" step="100"></div>
+        <div class="field"><label for="omY">池中 USDC</label><input type="number" id="omY" value="10000" min="100" step="100"></div>
+        <div class="field"><label for="omLtv">借贷协议 LTV（%）</label><input type="number" id="omLtv" value="70" min="10" max="90" step="5"></div>
+      </div>
+      <div class="field"><label for="omLoan">闪电贷金额（USDC）</label><input type="range" id="omLoan" min="0" max="200000" step="1000" value="0"><div class="lab-note" id="omLoanV">0 USDC</div></div>
+      <div class="grid3">
+        <div class="field"><label>操纵后的 TOKEN 报价</label><div class="readout" id="omPrice">—</div></div>
+        <div class="field"><label>抵押 1000 TOKEN 被估值为</label><div class="readout" id="omColl">—</div></div>
+        <div class="field"><label>能借出</label><div class="readout bad" id="omBorrow">—</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t">价格随攻击资金量的变化</div>
+        <div class="fig-s">横轴是投入的闪电贷金额，纵轴是被推到的报价。池子越浅，这条线越陡。</div>
+        <div class="chartwrap"><canvas id="omCanvas" height="200"></canvas><div class="ctip" id="tip_omCanvas"></div></div>
+      </div>
+      <p class="lab-note" id="omMsg"></p>
+      <div class="tip"><b>正确做法是把这四件事叠起来：</b>① 用 <b>TWAP</b>（时间加权均价）而不是现货价——操纵成本从「一笔交易」变成「持续多个区块」；② <b>多源取中位数</b>，单源偏离超过阈值就截断；③ 设<b>流动性深度门槛</b>，池子太浅的资产根本不接受作抵押；④ <b>资产白名单</b>，不是随便什么代币都能当抵押品。</div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h4>真实案例一：Venus，2026 年 3 月 15 日，370 万美元</h4>
+    <p>攻击者把 THENA 的 THE 代币价格从约 0.27 美元拉到约 5 美元，再用这个被抬高的抵押品估值借出资产。但真正值得学的是<b>他怎么绕过供应上限的</b>：他没有走正常的 mint 流程，而是<b>直接把代币转账给市场合约</b>——这是 Compound 分叉系合约的一个已知模式（业内叫「捐赠攻击」）。事后 Venus 把六个市场的抵押率直接降为 0。</p>
+    <h4>真实案例二：Cyrus Finance，2026 年 3 月 22 日</h4>
+    <p>根因一句话：<b>移除流动性的公式依赖池子的当前现货价</b>。攻击者用闪电贷把 PancakeSwap V3 的价格推偏，从而虚增了头寸估值。这就是「该用 TWAP 却用了现货价」的教科书样本。（各家对损失金额的口径从 51 万到 500 万美元不等。）</p>
+    <div class="warn"><b>这类攻击在 2026 年排到了 OWASP 智能合约 Top 10 的第 3 位</b>（闪电贷辅助攻击第 4 位），远高于重入。原因很简单：预言机是合约与外部世界唯一的接口，而<b>接口是最容易被喂假数据的地方</b>。<br><b>而在 BNB Chain 上这个问题格外突出</b>——链上有 1200 多个协议、无数个刚建起来的小池子，「随便找个池子当价格源」的诱惑到处都是。</div>
+  </div>
+</section>
+
+<section class="chap" id="c6" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">07</span><h3>可升级代理：为什么升级一次可能砖化整个合约</h3></div>
+  <div class="prose">
+    <p class="lead">「合约不可篡改」这句话在现实中被一个东西绕开了：<span class="kw">代理</span>。用户打交道的是一个永不改变的代理合约，它通过 <code>delegatecall</code> 去执行另一个「实现合约」的代码——<b>但用的是代理自己的存储</b>。换实现合约，就等于换了逻辑，地址不变。</p>
+    <p>问题就出在「用的是代理自己的存储」这半句。代理和实现是两份独立编译的代码，各自以为存储是自己的，槽号却是共用的。</p>
+    <h4>EIP-1967：把关键槽藏到没人能撞上的地方</h4>
+    <div class="fml">实现地址槽 = bytes32(uint256(keccak256("eip1967.proxy.implementation")) - 1)
+            = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc</div>
+    <p><b>为什么要减 1？</b>因为 <code>keccak256(某个已知字符串)</code> 的原像是已知的，理论上可以被构造出来撞上；<b>减 1 之后的这个值没有已知原像</b>，任何 Solidity 变量（槽号是 0、1、2… 或某个 keccak 输出）都不可能落在这里。这就是「非结构化存储」的核心思想。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 06</span><span class="lab-title">在升级里插一个变量，看后面全部错位</span></div>
+    <div class="lab-body">
+      <p class="lab-note">左边是 V1 的存储布局，右边是 V2。<b>在 V2 中间插入一个新变量</b>，看看升级之后旧数据会被读成什么。</p>
+      <div class="row">
+        <button class="ghost on" data-up="append">在末尾追加（正确）</button>
+        <button class="ghost" data-up="insert">在中间插入（灾难）</button>
+        <button class="ghost" data-up="reorder">调换顺序（灾难）</button>
+      </div>
+      <div class="grid2">
+        <div class="fig"><div class="fig-t">V1 布局与已存数据</div><div class="fig-s">升级前链上真实存着的东西</div>
+          <div class="scroller"><table class="t narrow"><thead><tr><th>槽</th><th>V1 变量</th><th>存的值</th></tr></thead><tbody id="upV1"></tbody></table></div></div>
+        <div class="fig"><div class="fig-t">V2 读出来的东西</div><div class="fig-s">存储没动，只是换了解释方式</div>
+          <div class="scroller"><table class="t narrow"><thead><tr><th>槽</th><th>V2 变量</th><th>读到</th></tr></thead><tbody id="upV2"></tbody></table></div></div>
+      </div>
+      <p class="lab-note" id="upMsg"></p>
+      <div class="warn"><b>铁律：升级时只能在末尾追加变量。</b>绝不能插入、删除、重排、或改变类型宽度。多重继承也一样——改了 <code>is A, B</code> 的顺序或加了新基类，Solidity 按 C3 线性化重新分配槽，整片错位。<br><b>2026 年的标准解法是 ERC-7201 命名空间存储</b>：把一组变量装进一个 struct，固定在一个由命名空间哈希算出、末字节清零的地址上，从根上避免相邻。Solidity 0.8.35 已经为它加了内建支持。</div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h4>透明代理 vs UUPS</h4>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th></th><th>透明代理 Transparent</th><th>UUPS</th></tr></thead>
+    <tbody>
+      <tr><td><b>升级逻辑放在</b></td><td>代理合约里</td><td><b>实现合约里</b></td></tr>
+      <tr><td><b>部署成本</b></td><td>更高（代理字节码更大）</td><td>更低，代理极轻</td></tr>
+      <tr><td><b>能否放弃升级能力</b></td><td>不能</td><td><b>能</b>——新实现不含升级函数即永久冻结</td></tr>
+      <tr><td><b>致命坑</b></td><td>admin 调用与用户函数的选择器冲突</td><td><b>忘了继承升级基类 → 合约永久砖化</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1rem">
+    <p class="note">OpenZeppelin 的官方推荐已从早年的透明代理<b>转向 UUPS</b>（原文：轻量且通用）。但要注意 UUPS 那个坑是真的会发生——实现合约一旦部署成不带升级函数的版本，代理就再也升不动了，资金锁死。</p>
+    <div class="tip"><b>对普通用户的实际含义：</b>一个「可升级」的合约意味着，<b>今天审计过的代码不等于明天在跑的代码</b>。看一个协议是否可升级、升级权限握在谁手里（单签？多签？时间锁多久？），比看它有没有审计报告更重要。</div>
+    <h4>真实案例：Humanity Protocol，2026 年 6 月 9 日</h4>
+    <p>攻击者夺取了<b>代理合约的 admin 控制权</b>，然后做了最直接的一件事：增发 1 亿枚代币，在 BNB Chain 这一侧约值 <b>1290 万美元</b>（跨 BSC 与以太坊合计损失约 3000–3200 万美元）。<b>合约代码本身没有漏洞</b>——漏洞在于那把能换掉全部代码的钥匙被人拿走了。<br>类似的还有 Zoth（2025 年 3 月，840 万美元）：deployer 钱包被攻破后，攻击者直接部署了一个恶意的实现合约。<b>这就是第 06 章开头那句话的代价：代理让「不可篡改」这件事，变成了「取决于谁拿着 admin key」。</b></p>
+    <p class="note">访问控制还有比 admin key 更底下的一层。2026 年 8 月 20 日 BounceBit Chain 被盗约 2.865 亿 BB（约 300 万美元）：缺陷不在任何一份合约里，而在链执行层——调用方可以指定别的账户当资金来源，链不校验授权。结果是整条链关停、代币迁到 BNB Chain 重发。案例细节见第二课第 10 章；放在这里是提醒：<b>你审计的是合约，但攻击者可以攻击合约脚下的那层。</b></p>
+  </div>
+</section>
+
+<section class="chap" id="c7b" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">08</span><h3>蜜罐、rug pull 与发射台：BNB Chain 的特有地形</h3></div>
+  <div class="prose">
+    <p class="lead">前面几章讲的漏洞，是<b>项目方不小心写错了</b>。这一章讲的完全不同：合约<b>从第一行就是照着骗你写的</b>，而且它在技术上完全「正常运行」——没有 bug，功能如设计般执行。</p>
+    <h4>先看规模</h4>
+    <p>一项分析了 <b>188 万个 BEP-20 代币</b>和 <b>97 万个 BSC 流动性池</b>的学术研究给出的数字很难忽视：在 BNB Chain 上识别出 <b>272,349 个疑似 rug pull</b>，而同期以太坊只有 21,742 个——差了<b>十倍以上</b>。更刺眼的一条是：在 PancakeSwap 上市的「<b>一日代币</b>」（上线当天就结束生命周期的代币）中，<b>81.2% 呈现 rug pull 模式</b>。</p>
+    <p>为什么是 BSC？研究给出的结构性原因很朴素：<b>低 gas + 一键建池</b>。BSC 上短生命周期代币里有 <b>94.8%</b> 建过流动性池，而以太坊只有 33.1%——在以太坊上建池的 gas 成本本身就筛掉了大部分随手骗局，在这里筛不掉。第 01 章说过：<b>低门槛对建设者和对骗子是同一个低门槛。</b></p>
+    <p class="note">二手统计口径（据 Solidus Labs 等汇编）称 2024 年约 71%、2025 年约 72% 的 rug pull 事件发生在 BSC。这类汇编数据的口径不如上面那篇论文严谨，引用时请注明来源。</p>
+    <h4>蜜罐：能买不能卖，是怎么做到的</h4>
+    <p>「蜜罐」是指一个你能买入、却<b>永远卖不出去</b>的代币。它不需要任何高深技术，下面五种手法覆盖了绝大多数：</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>手法</th><th>实现方式</th><th>怎么发现</th></tr></thead>
+    <tbody>
+      <tr><td><b>黑名单</b><br><span class="note">最常见</span></td><td>买入后把你的地址写进黑名单，卖出时 <code>require(!_isBlacklisted[from])</code> 失败</td><td>读源码找 <code>isBlacklisted</code>、<code>setBlacklist</code>；有的会把它藏在名字无关的函数里</td></tr>
+      <tr><td><b>买卖差别费率</b></td><td><code>if (to == pair) { fee = 99; }</code> —— 只在「转给交易对」（即卖出）时收 99% 手续费</td><td>在 <code>_transfer</code> 里找对 pair 地址的特殊分支</td></tr>
+      <tr><td><b>余额篡改</b></td><td>owner 直接把你的余额改成 1，<b>而且不 emit Transfer 事件</b>——浏览器上余额看着没变</td><td>这就是第 04 章说的「日志是自述不是事实」。要看 state，不能只看 log</td></tr>
+      <tr><td><b>最小卖出门槛</b></td><td>设一个高于你持仓（甚至高于总供应量）的最小卖出量；进阶版每次尝试后<b>动态调高</b>门槛</td><td>找 <code>minSellAmount</code> 之类的可变参数</td></tr>
+      <tr><td><b>交易开关 / 限额</b></td><td><code>tradingEnabled()</code>、<code>maxTxAmount()</code> 全由 owner 控制，随时可关</td><td>找所有 <code>onlyOwner</code> 修饰的函数，看 owner 能改什么</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 07</span><span class="lab-title">对一个蜜罐合约买入，然后试着卖出</span></div>
+    <div class="lab-body">
+      <div class="row">
+        <button class="ghost on" data-hp="normal">正常代币</button>
+        <button class="ghost" data-hp="blacklist">黑名单型</button>
+        <button class="ghost" data-hp="fee">差别费率型</button>
+        <button class="ghost" data-hp="balance">余额篡改型</button>
+      </div>
+      <div class="fig"><div class="fig-t">合约里关键的那几行</div><div class="fml" id="hpCode"></div></div>
+      <div class="grid3">
+        <div class="field"><label>你的 BNB</label><div class="readout" id="hpBnb">—</div></div>
+        <div class="field"><label>浏览器上显示的代币余额</label><div class="readout" id="hpShown">—</div></div>
+        <div class="field"><label>合约存储里真实的余额</label><div class="readout" id="hpReal">—</div></div>
+      </div>
+      <div class="row"><button id="hpBuy">买入 1 BNB</button><button id="hpSell">全部卖出</button><button class="ghost" id="hpReset">重置</button></div>
+      <div class="log" id="hpLog"></div>
+      <p class="lab-note">切到「余额篡改型」买入再卖出，注意<b>浏览器显示的余额和真实存储对不上</b>——因为篡改那一步没有 emit 事件。这是最阴的一种，因为你在钱包和浏览器里看到的一切都很正常。</p>
+      <div class="tip"><b>检测工具（买之前花十秒钟）：</b><a href="https://honeypot.is/" target="_blank" rel="noopener">honeypot.is</a>（模拟一次买入和卖出，直接告诉你能不能卖）、Token Sniffer、GoPlus Security、RugDoc Honeypot Checker，以及 OKLink 内置的蜜罐标记。<br><b>但要清楚它们的边界</b>：这些工具做的是模拟交易，而<b>合约可以检测自己是否运行在模拟环境里</b>（第一课提过的 Red Pill 手法）——检测通过不等于安全，只是排除了最粗糙的那一批。</div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h4>发射台：把发币成本压到几分钱之后</h4>
+    <p>BNB Chain 上的主力 meme 发射台是 <b>four.meme</b>：绑定曲线定价，累计约 <b>18 BNB</b> 就「毕业」并自动把流动性交割到 PancakeSwap；<b>发一个币的成本约 0.005 BNB 加 gas</b>，交易抽 1%。它本身还被攻击过两次（2025 年 2 月约 18 万美元，业务逻辑缺陷；2025 年 3 月价格操纵）。</p>
+    <p class="note">关于 four.meme 上「一共发了多少币、毕业率多少、跑路比例多少」——<b>我没有找到可靠的公开统计</b>，所以这里不给数字。可确定的只有定性描述：存在一条极长的低质量发射长尾。</p>
+    <div class="warn"><b>把这一章压成三句话：</b><br>① 在 BNB Chain 上遇到的「亏钱」，绝大多数不是被高深的黑客技术偷走的，是<b>买了一个从设计上就不打算让你卖出的东西</b>；<br>② 判断依据只有一个——<b>去读合约源码里 owner 能做什么</b>。未开源、或 owner 权限过大的合约，无论叙事多好都直接跳过；<br>③ 检测工具能帮你排除粗糙的骗局，<b>但它给出的「安全」是「没检测到已知模式」，不是「安全」</b>。</div>
+  </div>
+</section>
+
+<section class="chap" id="c7" data-part="合约层">
+  <div class="chap-head"><span class="chap-num">09</span><h3>2026 年的漏洞排行榜</h3></div>
+  <div class="prose">
+    <p class="lead">如果你的漏洞认知还停留在「重入 + 整数溢出」，那是 2017 年的地图。OWASP 智能合约 Top 10 的 2026 版排序是这样的：</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>排名</th><th>类别</th><th>本质</th></tr></thead>
+    <tbody>
+      <tr><td class="m">SC01</td><td><b>访问控制</b></td><td>该加权限校验的地方忘了加，或者特权私钥本身被拿走</td></tr>
+      <tr><td class="m">SC02</td><td><b>业务逻辑</b></td><td>代码完全按写的执行，但写的那个逻辑本身有洞</td></tr>
+      <tr><td class="m">SC03</td><td><b>价格预言机操纵</b></td><td>第 05 章</td></tr>
+      <tr><td class="m">SC04</td><td><b>闪电贷辅助攻击</b></td><td>把攻击者的资金门槛降到零</td></tr>
+      <tr><td class="m">SC05–07</td><td>输入校验 / 未检查外部调用 / 算术与舍入精度</td><td>舍入方向错了会被反复薅</td></tr>
+      <tr><td class="m">SC08</td><td>重入</td><td><b>从 2017 年的头号杀手掉到第 8</b></td></tr>
+      <tr><td class="m">SC09–10</td><td>整数溢出 / 代理与可升级性</td><td>0.8 之后溢出默认 revert，已大幅缓解</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <h4>2025–2026 的几笔大账</h4>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>事件</th><th>时间 / 规模</th><th>类别</th><th>要点</th></tr></thead>
+    <tbody>
+      <tr><td><b>Venus 用户被钓鱼</b></td><td>2025-09-02<br><b>2700 万美元</b></td><td>钓鱼 / 社工</td><td><b>BSC 上 2025 年最大单笔损失，而协议本身毫发无损</b>——是一名大户被诱导签了恶意授权。Venus 一度暂停协议，后经链上分析公司与社区协助追回约 1300 万。<b>「协议安全」和「用户安全」是两回事</b></td></tr>
+      <tr><td><b>Humanity Protocol</b></td><td>2026-06-09<br>约 3000 万美元（跨链）</td><td>访问控制 / 代理</td><td>BSC 侧夺取 proxy admin 后增发 1 亿枚代币，约 1290 万美元。见第 07 章</td></tr>
+      <tr><td><b>KiloEx</b></td><td>2025-04-14<br>750 万美元</td><td>访问控制</td><td>价格预言机合约的转发器 <code>execute</code> 公开可调用，且允许调用者自定义来源地址和签名——<b>任意人都能改价格</b>。结局很特别：项目方开 75 万白帽赏金并承诺不追究，攻击者四天内<b>全额归还</b></td></tr>
+      <tr><td><b>Venus（协议侧）</b></td><td>2026-03-15<br>370 万美元</td><td>预言机操纵</td><td>见第 06 章。捐赠攻击绕过供应上限 + 拉抬抵押品价格</td></tr>
+      <tr><td><b>Mobius Token</b></td><td>2025-05-11<br>216 万美元</td><td>算术精度</td><td>存款函数里<b>多乘了一个 10<sup>18</sup></b>。攻击者用 0.001 BNB 铸出了 9.7 千万亿枚代币，换成 USDT 走人。根因一行代码</td></tr>
+      <tr><td><b>Joe Agent</b></td><td>2026-05-27（UTC）<br>4.5 万美元</td><td>重入</td><td>见第 05 章。列在这里是为了说明：<b>重入在 BSC 上已经掉到了这个量级</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <h4>BNB Chain 的整体安全态势</h4>
+    <p>2025 年全年，BNB Chain 上因安全事件损失约 <b>6100 万美元、120 起</b>，比 2024 年金额降 3%、事件数降 20%，<b>连续第三年下降</b>。在全球公链里排第 6，占 Web3 总损失的约 <b>2.2%</b>（同期以太坊占 66%、约 18.7 亿美元）。</p>
+    <p>但把这 6100 万拆开看，结论才有意思：<b>「人为层面」——钓鱼、社工、私钥泄露——占了约 3000 万，接近一半</b>；私钥泄露约 1200 万，价格/预言机操纵约 800 万，输入校验缺陷约 700 万。再往前一年（2024 年）的画像还不一样：那一年<b>访问控制漏洞占了全部损失的 69%</b>。</p>
+    <div class="warn"><b>把整个 Part I 压成一句话：</b>在 BNB Chain 上，真正让人亏大钱的<b>不是精妙的密码学漏洞，而是三件很朴素的事——谁有权限、数据从哪来、以及你自己签了什么</b>。「已通过某某审计」只覆盖了代码，覆盖不了私钥保管、特权账户、预言机选型、升级权限，更覆盖不了你被钓鱼。2025 年 BSC 上最大的那笔损失（2700 万美元）里，合约一行代码都没错。</div>
+  </div>
+</section>
+
+<div class="part">
+  <span class="pn">PART II</span><h2>交易机制层</h2>
+  <p class="pd">六章，只讲两件事：<b>这些产品的机制是怎么定义的，以及它们通过哪条路径让人归零。</b>不出现任何策略、参数或买卖建议——因为本课的立场是：在你能自己算出爆仓概率之前，任何策略都轮不到你考虑。</p>
+</div>
+
+<section class="chap" id="c8" data-part="交易机制">
+  <div class="chap-head"><span class="chap-num">10</span><h3>订单簿：你的单会吃穿几档</h3></div>
+  <div class="prose">
+    <p class="lead">第二课讲了 AMM 的滑点来自那条曲线。中心化交易所没有曲线，只有一叠<b>挂单</b>。你下一张市价单，交易所从最优价开始一档一档往下吃，直到数量吃满。<b>成交价不是盘口那个数字，是被吃掉的所有档位的加权平均。</b></p>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 08</span><span class="lab-title">下一张市价单，看它吃穿多少</span></div>
+    <div class="lab-body">
+      <div class="grid2">
+        <div class="field"><label for="obSize">市价买入数量（BTC）</label><input type="range" id="obSize" min="0.1" max="60" step="0.1" value="2"><div class="lab-note" id="obSizeV">2 BTC</div></div>
+        <div class="field"><label for="obDepth">盘口厚度</label><select id="obDepth">
+          <option value="1">正常（主流交易所 BTC）</option>
+          <option value="0.2">较薄（小交易所 / 深夜）</option>
+          <option value="0.04">极薄（小市值山寨币）</option>
+        </select></div>
+      </div>
+      <div class="fig"><div class="fig-t">卖单簿（由低到高）</div><div class="fig-s">灰色是深度，被你吃掉的档位标红</div>
+        <div class="depth" id="obBook"></div></div>
+      <div class="grid3">
+        <div class="field"><label>盘口价</label><div class="readout" id="obBest">—</div></div>
+        <div class="field"><label>你的成交均价</label><div class="readout" id="obAvg">—</div></div>
+        <div class="field"><label>滑点</label><div class="readout" id="obSlip">—</div></div>
+      </div>
+      <p class="lab-note" id="obMsg"></p>
+      <div class="tip"><b>把「盘口厚度」切到极薄，再把数量拉到 20。</b>你会看到同样一笔单，在不同深度的市场上是完全不同的两件事。这也是为什么<b>「市值」和「你能卖出多少」是两个毫不相干的数字</b>——第一课那个市值计算器讲的是同一件事，这里是它在订单簿上的样子。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c9" data-part="交易机制">
+  <div class="chap-head"><span class="chap-num">11</span><h3>永续合约：一个没有到期日的期货，靠什么贴着现货</h3></div>
+  <div class="prose">
+    <p class="lead">传统期货有交割日，到期强制收敛到现货价。永续合约<b>永不到期</b>，那它凭什么不跑偏？答案是<span class="kw">资金费率</span>：每隔一段时间，多空之间<b>互相付钱</b>（交易所不抽这笔），谁的方向拥挤谁付钱，用持续的成本把合约价拽回现货附近。</p>
+    <h4>公式（三大所结构一致）</h4>
+    <div class="fml">F = [ P̄ + clamp(利率 − P̄, −0.05%, +0.05%) ] / (8 / N)
+再对 F 整体做一次上下限截断
+
+P̄  = 结算周期内溢价指数的时间加权均值
+溢价指数 P = [ max(0, 冲击买价 − 指数价) − max(0, 指数价 − 冲击卖价) ] / 指数价
+利率 ≈ 0.01% / 8 小时（多数币对）
+N   = 结算周期小时数（默认 8）</div>
+    <p><b>注意「冲击买价 / 冲击卖价」不是盘口价</b>，而是拿一笔固定名义金额去吃盘口所得到的<b>平均成交价</b>——这样费率反映的是真实可成交的溢价，而不是一手挂单就能操纵的数字。</p>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 09</span><span class="lab-title">资金费率是怎么算出来的，以及为什么它总显示 0.0100%</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="frP">溢价指数 P̄（%）</label><input type="range" id="frP" min="-30" max="30" step="0.5" value="2"><div class="lab-note" id="frPV">+0.020%</div></div>
+        <div class="field"><label for="frN">结算周期（小时）</label><select id="frN"><option value="8">8 小时（默认）</option><option value="4">4 小时</option><option value="1">1 小时</option></select></div>
+        <div class="field"><label for="frPos">你的名义持仓（USDT）</label><input type="number" id="frPos" value="10000" min="0" step="1000"></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>本期资金费率</label><div class="readout" id="frOut">—</div></div>
+        <div class="field"><label>本期你付 / 收</label><div class="readout" id="frPay">—</div></div>
+        <div class="field"><label>按此费率年化</label><div class="readout" id="frAnn">—</div></div>
+      </div>
+      <p class="lab-note" id="frMsg"></p>
+      <div class="tip"><b>把滑杆停在 −0.04% 到 +0.06% 之间来回拖</b>，你会发现费率<b>纹丝不动地停在 0.0100%</b>。这不是市场中性，是 clamp 的平台区——因为利率是 0.01%、截断边界是 ±0.05%，只要溢价落在这个区间内，两项相加恒等于 0.01%。<b>大多数时候你看到的 0.0100% 什么都没告诉你。</b>只有当它明显偏离这个值时，才说明多空真的失衡了。</div>
+      <div class="warn"><b>资金费率是一项持续成本，不是手续费。</b>按 0.01%/8 小时算，年化约 <b>10.95%</b>；行情拥挤时费率涨到 0.1%/8 小时，年化就是 <b>109.5%</b>。也就是说，<b>你可以方向完全做对，仍然被资金费慢慢磨光</b>。这是永续合约与现货最本质的差别之一。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c10" data-part="交易机制">
+  <div class="chap-head"><span class="chap-num">12</span><h3>标记价、清算价与 ADL</h3></div>
+  <div class="prose">
+    <p class="lead">这三个概念决定了「你什么时候会被强制平仓」，而绝大多数人只看第四个数字——最新成交价，那恰恰是<b>唯一不用来清算的那个</b>。</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>价格</th><th>是什么</th><th>用途</th></tr></thead>
+    <tbody>
+      <tr><td><b>最新成交价</b></td><td>本交易所本合约的最后一笔成交</td><td>只用来显示。<b>一笔大单就能瞬间打穿</b></td></tr>
+      <tr><td><b>指数价</b></td><td>多家现货交易所的加权价格</td><td>标的资产的公允外部价格。2025–2026 年起，<b>部分 DEX 也被纳入了成分</b></td></tr>
+      <tr><td><b>标记价</b></td><td>指数价 + 基差修正，取多路来源的<b>中位数</b></td><td><b>计算未实现盈亏、触发清算，用的都是它</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1rem">
+    <p>为什么非得这么绕？因为如果用最新成交价清算，攻击者只要在薄盘上砸一笔市价单，就能把价格瞬间打到一大片止损和清算线上，收割完价格立刻弹回。用多源中位数 + 单源偏离超过 3% 就截断之后，攻击成本变成了「同时操纵十几个交易所的现货盘」。</p>
+    <h4>清算价：把维持保证金条件解出来</h4>
+    <div class="fml">清算条件： 初始保证金 + 方向×(标记价 − 开仓价)×数量 = 维持保证金率 × 标记价 × 数量
+
+多头清算价 = 开仓价 × (1 − 1/杠杆) / (1 − 维持保证金率)
+空头清算价 = 开仓价 × (1 + 1/杠杆) / (1 + 维持保证金率)</div>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 10</span><span class="lab-title">杠杆到底给你留了多少容错</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="lqEP">开仓价</label><input type="number" id="lqEP" value="70000" min="1" step="100"></div>
+        <div class="field"><label for="lqL">杠杆倍数</label><input type="range" id="lqL" min="1" max="125" step="1" value="10"><div class="lab-note" id="lqLV">10×</div></div>
+        <div class="field"><label for="lqMMR">维持保证金率（%）</label><input type="number" id="lqMMR" value="0.4" min="0.1" max="10" step="0.1"></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>多头清算价</label><div class="readout" id="lqLong">—</div></div>
+        <div class="field"><label>允许的最大逆向波动</label><div class="readout bad" id="lqRoom">—</div></div>
+        <div class="field"><label>相当于</label><div class="readout" id="lqCmp">—</div></div>
+      </div>
+      <div class="scroller"><table class="t narrow"><thead><tr><th>杠杆</th><th>容错空间</th><th>现实参照</th></tr></thead><tbody id="lqTable"></tbody></table></div>
+      <p class="lab-note"><b>这张表不是风险提示，是算术。</b>125 倍杠杆留给你的容错空间不到 1%，而 BTC 的日内波动经常超过 3%。在这个参数下被清算不是「运气不好」，是<b>数学上的必然事件</b>——只是不知道具体哪一天。</p>
+      <div class="warn"><b>还有两件让容错更小的事：</b>① 清算依据是<b>标记价</b>，插针一样算数；② 名义价值跨过<b>保证金档位</b>时，维持保证金率会跳档变大，清算价随之上移——仓位越大，容错越小。</div>
+    </div>
+  </div>
+  <div class="prose">
+    <h4>ADL：赢了也可能拿不到钱</h4>
+    <p>清算不是终点。如果某个仓位被强平时<b>成交价还不如破产价</b>（穿仓），差额先由<span class="kw">保险基金</span>补。保险基金也不够时，触发最后一道机制：<b>自动减仓（ADL）</b>——交易所直接把<b>对手方的盈利仓位</b>按破产价强制平掉。</p>
+    <div class="fml">盈亏百分比   = 未实现盈利 / |仓位名义价值|
+有效杠杆     = |仓位名义价值| / (账户余额 + 未实现盈利)
+
+盈利时：排名 = 盈亏百分比 × 有效杠杆
+亏损时：排名 = 盈亏百分比 / 有效杠杆      → 排名越高越先被减仓</div>
+    <div class="warn"><b>请把这条读两遍：ADL 惩罚的是赚钱的人。</b>你方向做对了、赚了 300%，但因为对手盘集体穿仓、保险基金见底，你的盈利仓位会在你不同意的情况下被强制平掉。<b>在极端行情里，“我赢了”并不保证“我拿得到钱”。</b>这是永续合约与传统期货最本质的风险差异之一。</div>
+  </div>
+</section>
+
+<section class="chap" id="c11" data-part="交易机制">
+  <div class="chap-head"><span class="chap-num">13</span><h3>清算级联：为什么会一根针插到底</h3></div>
+  <div class="prose">
+    <p class="lead">单个仓位被清算不可怕。可怕的是清算单<b>本身是市价单</b>——它会吃掉订单簿的深度、把价格往下推，推到下一层清算线，再引发下一批强平。这个正反馈环路一旦启动，几分钟内就能走完平时几天的跌幅。</p>
+    <div class="fml">价格下跌 → 触及某个杠杆档的清算线 → 强平单以市价卖出
+   → 吃穿订单簿深度 → 价格进一步下跌 → 触及下一档清算线 → ……</div>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 11</span><span class="lab-title">点火，看它自己烧下去</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="csShock">初始冲击（%）</label><input type="range" id="csShock" min="1" max="15" step="0.5" value="3"><div class="lab-note" id="csShockV">−3.0%</div></div>
+        <div class="field"><label for="csLev">市场平均杠杆</label><input type="range" id="csLev" min="2" max="40" step="1" value="12"><div class="lab-note" id="csLevV">12×</div></div>
+        <div class="field"><label for="csDepth">订单簿深度</label><input type="range" id="csDepth" min="10" max="200" step="10" value="100"><div class="lab-note" id="csDepthV">100%（正常）</div></div>
+      </div>
+      <div class="fig"><div class="fig-t">价格路径</div>
+        <div class="fig-s">蓝线是价格，橙色柱是每一轮被强平的名义金额</div>
+        <div class="chartwrap"><canvas id="csCanvas" height="230"></canvas><div class="ctip" id="tip_csCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>价格</span><span><i style="background:var(--s2)"></i>每轮清算量</span></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>最终跌幅</label><div class="readout bad" id="csDrop">—</div></div>
+        <div class="field"><label>累计清算</label><div class="readout" id="csTotal">—</div></div>
+        <div class="field"><label>级联轮数</label><div class="readout" id="csRounds">—</div></div>
+      </div>
+      <p class="lab-note" id="csMsg"></p>
+      <div class="tip"><b>把「深度」拉到 20%，再点一次。</b>同样的初始冲击，在薄盘上会走出完全不同的结局。这就是为什么大跌总是发生在<b>流动性最差的时段</b>（周末、亚洲凌晨），也是为什么「市值大 = 安全」是个错觉——<b>决定级联深度的是订单簿厚度，不是市值</b>。</div>
+    </div>
+  </div>
+  <div class="prose">
+    <h4>真实的量级</h4>
+    <ul>
+      <li><b>2025 年 10 月 10 日</b>：24 小时清算约 <b>190 亿美元</b>、约 160 万名交易者被强平，是有记录以来最大的一次。触发点是宏观消息，但放大器是当时处于历史最高的未平仓量和极度拥挤的多头仓位；期间某稳定币在单一平台一度脱锚到 0.65 美元，引发第二波连锁。全市场未平仓量收缩 43%。</li>
+      <li><b>口径警告</b>：CoinGlass 与做市商都认为真实规模可能在 300–400 亿美元。原因是某大所自 2021 年起限制了清算数据的推送频率（每秒最多一条），<b>公开清算数据是系统性低估的</b>。看到任何清算数字，先问它是从哪个接口来的。</li>
+      <li><b>2025 全年</b>清算总额约 1500 亿美元，日均 4–5 亿，多头占约 85–90%。</li>
+      <li><b>级联是双向的</b>：2026 年 8 月 20 日 BTC 单日涨近 8%，24 小时清算约 30 亿美元，其中<b>空头占约 92%</b>——这是自 2021 年以来最大的一次空头挤压。做空同样会被级联埋掉。</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chap" id="c12" data-part="交易机制">
+  <div class="chap-head"><span class="chap-num">14</span><h3>杠杆的数学：这不是风险偏好问题</h3></div>
+  <div class="prose">
+    <p class="lead">「用多大杠杆」听上去像个性格问题——保守的人用小的，激进的人用大的。<b>它不是。</b>在一个波动率给定的市场里，杠杆超过某个数值之后，长期增长率<b>在数学上必然为负</b>，跟你有多激进、判断多准都没有关系。这一章把那个数值算出来。</p>
+    <h4>第一块：波动率拖累</h4>
+    <p>第一课讲过「跌 50% 要涨 100% 才回本」。它的一般形式是：<b>算术平均收益和你实际拿到的复利收益，差着半个方差。</b></p>
+    <div class="fml">价格服从几何布朗运动时：
+  期望值的增长率（算术）= μ
+  你实际拿到的增长率（几何）= μ − σ²/2
+  两者之差 = σ²/2   ← 这就是波动率拖累</div>
+    <h4>第二块：杠杆把拖累放大成平方</h4>
+    <div class="fml">β 倍杠杆产品的对数漂移 = βμ − β²σ²/2
+
+相对标的的衰减因子 = exp( −(β² − β)·σ²·t / 2 )
+（β=1 时为 0，无衰减；β=−1 做空同样有衰减）</div>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 12</span><span class="lab-title">杠杆衰减：标的回到原点，你还剩多少</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="dcSig">标的年化波动率（%）</label><input type="range" id="dcSig" min="20" max="150" step="5" value="80"><div class="lab-note" id="dcSigV">80%</div></div>
+        <div class="field"><label for="dcT">持有时长（年）</label><input type="range" id="dcT" min="0.1" max="3" step="0.1" value="1"><div class="lab-note" id="dcTV">1.0 年</div></div>
+        <div class="field"><label for="dcB">杠杆倍数 β</label><input type="range" id="dcB" min="-5" max="10" step="1" value="3"><div class="lab-note" id="dcBV">3×</div></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>标的原地不动时，你剩下</label><div class="readout bad" id="dcOut">—</div></div>
+        <div class="field"><label>衰减来源</label><div class="lab-note" id="dcWhy" style="font-size:.86rem"></div></div>
+      </div>
+      <div class="fig"><div class="fig-t">衰减因子随杠杆变化</div><div class="fig-s">横轴 β，纵轴是标的原地不动一年后你剩下的比例</div>
+        <div class="chartwrap"><canvas id="dcCanvas" height="200"></canvas><div class="ctip" id="tip_dcCanvas"></div></div>
+      </div>
+      <p class="lab-note">BTC、BNB 这类主流币的年化波动率长期在 50%–80% 这个量级。取 80%：<b>3 倍杠杆产品持有一年，即使 BTC 一年后回到起点，你也只剩下约 15%。</b>这不是手续费，不是滑点，不是被谁坑了——是复利在波动上的纯数学结果。</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h4>第三块：凯利公式给出的上限</h4>
+    <p>如果目标是让<b>长期增长率最大</b>，那么在连续再平衡下，最优的仓位比例有闭式解：</p>
+    <div class="fml">g(f) = r + f(μ − r) − f²σ²/2        ← 财富的对数增长率
+f* = (μ − r) / σ²                  ← 使 g 最大的仓位
+
+一个精确且残酷的结论：
+g(2f*) = r   ← 下注到 2 倍凯利，你承担了全部波动，
+               长期增长率却恰好等于无风险利率。超过 2f*，增长率为负。</div>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 13</span><span class="lab-title">凯利上限与破产概率</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="kMu">超额收益 μ−r（年化 %）</label><input type="range" id="kMu" min="0" max="100" step="5" value="30"><div class="lab-note" id="kMuV">30%</div></div>
+        <div class="field"><label for="kSig">年化波动率（%）</label><input type="range" id="kSig" min="20" max="150" step="5" value="80"><div class="lab-note" id="kSigV">80%</div></div>
+        <div class="field"><label for="kF">你的实际仓位倍数 f</label><input type="range" id="kF" min="0" max="500" step="5" value="100"><div class="lab-note" id="kFV">1.00×</div></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>凯利最优 f*</label><div class="readout good" id="kStar">—</div></div>
+        <div class="field"><label>你的长期增长率</label><div class="readout" id="kG">—</div></div>
+        <div class="field"><label>跌到只剩 20% 的概率</label><div class="readout bad" id="kRuin">—</div></div>
+      </div>
+      <div class="fig"><div class="fig-t">长期增长率 g(f)</div><div class="fig-s">抛物线。顶点是 f*，与横轴的第二个交点正好在 2f*</div>
+        <div class="chartwrap"><canvas id="kCanvas" height="210"></canvas><div class="ctip" id="tip_kCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>增长率曲线</span><span><i style="background:var(--s4)"></i>凯利最优 f*</span><span><i style="background:var(--s2)"></i>你的位置</span></div>
+      </div>
+      <p class="lab-note" id="kMsg"></p>
+      <div class="warn"><b>用 BTC 的典型参数算一遍：</b>假设超额收益 30%/年、波动率 80%/年，则 f* = 0.30/0.64 ≈ <b>0.47</b>——凯利建议的最优仓位是<b>不到半仓</b>。而 2f* ≈ 0.94，意味着<b>满仓现货已经逼近长期增长率归零的边界</b>，任何形式的杠杆做多在这组参数下都是数学上的负增长。<br>这个结论对不对，取决于你输入的 μ 和 σ 对不对——而这正是重点：<b>决定合理杠杆的是波动率，不是你的信心。</b></div>
+    </div>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 14</span><span class="lab-title">蒙特卡洛：跑 2000 条路径，数数几条爆了</span></div>
+    <div class="lab-body">
+      <p class="lab-note">用上面的参数模拟 2000 条价格路径，统计其中有多少条在期限内跌破了爆仓线。<b>右边同时给出理论闭式解</b>——两者应该对得上，这也是检验模拟没写错的办法。</p>
+      <div class="grid3">
+        <div class="field"><label for="mcB">杠杆倍数</label><input type="range" id="mcB" min="1" max="20" step="1" value="3"><div class="lab-note" id="mcBV">3×</div></div>
+        <div class="field"><label for="mcT">期限（年）</label><input type="range" id="mcT" min="0.1" max="3" step="0.1" value="1"><div class="lab-note" id="mcTV">1.0 年</div></div>
+        <div class="field"><label for="mcRuin">爆仓线（剩余比例 %）</label><input type="range" id="mcRuin" min="1" max="60" step="1" value="20"><div class="lab-note" id="mcRuinV">20%</div></div>
+      </div>
+      <div class="fig"><div class="fig-t">2000 条路径（只画其中 120 条）</div><div class="fig-s">红色是曾经跌破爆仓线的路径</div>
+        <div class="chartwrap"><canvas id="mcCanvas" height="240"></canvas></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>模拟爆仓比例</label><div class="readout bad" id="mcOut">—</div></div>
+        <div class="field"><label>理论值（闭式解）</label><div class="readout" id="mcTheory">—</div></div>
+        <div class="field"><label>中位数最终净值</label><div class="readout" id="mcMed">—</div></div>
+      </div>
+      <div class="row"><button id="mcRun">重新跑一次</button><span class="lab-note" id="mcMsg"></span></div>
+      <div class="tip"><b>注意「中位数」和「平均值」的裂口。</b>把杠杆拉到 10 倍，你会看到平均值可能还是正的（少数路径涨到天上去了），但<b>中位数惨不忍睹、爆仓比例接近 100%</b>。宣传材料引用平均值，你经历的是中位数。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c13" data-part="交易机制">
+  <div class="chap-head"><span class="chap-num">15</span><h3>MEV：排在你前面的那台机器</h3></div>
+  <div class="prose">
+    <p class="lead">你的交易在广播之后、被打包之前，是<b>公开可见</b>的。这段窗口里，任何人都可以看到你要做什么，并把自己的交易插到你前后。这就是 MEV（最大可提取价值）。</p>
+    <p>最典型的是<b>三明治</b>：机器人看到你要在某个池子里买入，抢先买一笔把价格推高，等你以更差的价格成交后立刻卖出，赚走中间的差价。你付出的代价，就是你以为的"滑点"里多出来的那一块。</p>
+    <h4>BNB Chain 上曾经有多严重</h4>
+    <p>2025 年 6 月的第一周，BSC 上有 <b>12 万名 DEX 交易者被三明治攻击</b>，<b>77.6 万笔交易被夹</b>，占当周全链 6900 万笔交易的约 1.1%。这不是个别现象，是当时的常态。</p>
+    <h4>然后它被按下去了 95%</h4>
+    <p>这是本课里少有的一个「情况真的变好了」的故事，而且解法很值得研究——<b>它不是技术方案，是协调方案</b>。BNB Chain 生态在 2025 年 3 月成立了一个叫 <b>Good Will Alliance</b> 的机制：</p>
+    <ul>
+      <li><b>验证者只接受经过审核的区块构建者（builder）的出块竞价</b>，白名单公开维护在 GitHub 上；</li>
+      <li>这些通过审核的 builder，在构建区块时<b>内置三明治过滤器</b>，直接拒绝把夹子交易打包进去；</li>
+      <li>效果：每日三明治攻击次数<b>从约 14 万次降到 1000 次以下，降幅超过 95%</b>。现在全部活跃验证者都已参与。</li>
+    </ul>
+    <p>另外还有一条<b>结构性的助攻</b>：出块时间从 3 秒一路降到 0.45 秒。留给夹子机器人观察、计算、插队的窗口被物理压缩了。</p>
+    <h4>普通用户这一侧的三层防护</h4>
+    <ul>
+      <li><b>钱包默认开启</b>：Trust Wallet、Binance Web3 Wallet、OKX Wallet、TokenPocket、SafePal 自 2025 年 2 月起默认打开 MEV 保护。</li>
+      <li><b>免费的私有 RPC</b>（给 MetaMask 这类需要手动配的钱包）：PancakeSwap 自营的 <code>bscrpc.pancakeswap.finance</code>、Merkle 的 <code>bsc.merkle.io</code>、48 Club 的 <code>rpc-bsc.48.club</code>，以及 BlockSec 的 Anti-MEV RPC。</li>
+      <li><b>自己设小滑点</b>：宁可交易失败，也别成交在离谱的价格。</li>
+    </ul>
+    <div class="tip"><b>但要看清代价和边界。</b>① 私有 RPC 意味着你把交易交给了某个特定的构建者——这是<b>用一种信任换另一种信任</b>，不是免费的；② 白名单 builder 机制的另一面是<b>出块权力更集中了</b>；③ 官方自己也承认<b>跨区块（cross-block）的 MEV 尚未解决</b>。<br>顺带对照一下以太坊：那边三明治的月度提取额从 2024 年底的约 1000 万美元降到 2025 年 10 月的约 250 万美元，平均每次攻击利润只有约 3 美元——<b>两条链走的是不同的路（以太坊靠私有通道普及，BSC 靠验证者层协调），但方向一致。</b></div>
+  </div>
+</section>
+
+<div class="part">
+  <span class="pn">PART III</span><h2>链上数据层</h2>
+  <p class="pd">两章。链上数据的最大问题从来不是拿不到，而是<b>拿到的和你以为的不是一回事</b>。这一部分讲口径。</p>
+</div>
+
+<section class="chap" id="c14" data-part="链上数据">
+  <div class="chap-head"><span class="chap-num">16</span><h3>四种痕迹，和 TVL 的口径陷阱</h3></div>
+  <div class="prose">
+    <p class="lead">一笔链上交易执行完，会留下四类可查的东西（BNB Chain 是 EVM 兼容链，这套机制与以太坊完全相同，BscScan 上的「Internal Txns」标签页就是下面第二类）。它们<b>互不等价</b>，而几乎所有「链上数据打架」的争论，根子都在混用了它们。</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>痕迹</th><th>是什么</th><th>陷阱</th></tr></thead>
+    <tbody>
+      <tr><td><b>Logs</b><br><span class="note">事件日志</span></td><td>合约主动 emit 的记录，是<b>共识数据</b>，进 receipt 和区块头</td><td><b>只有合约选择记录的东西才存在</b>。唯一有布隆索引、可高效过滤的一类</td></tr>
+      <tr><td><b>Internal txns</b><br><span class="note">内部交易</span></td><td>一个<b>概念标签，不是协议概念</b>——指执行过程中由合约发起的 value 转移</td><td><b>不上链、不进 receipt、查不到</b>。它由 trace 派生，而各家对「哪些调用帧算内部交易」的过滤规则不同——<b>这是跨数据源对不上账的头号原因</b></td></tr>
+      <tr><td><b>Traces</b><br><span class="note">执行轨迹</span></td><td>完整的调用帧树，含调用类型、gas、输入输出、revert 原因</td><td>要归档节点，成本高；两套主流 API 的输出结构完全不同（嵌套树 vs 扁平列表）</td></tr>
+      <tr><td><b>State diff</b><br><span class="note">状态变更</span></td><td>这笔交易导致的余额、nonce、存储槽的前后值</td><td><b>唯一能看到「没 emit 事件的状态变化」的手段</b>，代价是要先知道存储布局才读得懂（回到第 02 章）</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <div class="tip"><b>三句话记住它们的关系：</b>Logs 是合约<b>说</b>了什么；trace 是 EVM <b>做</b>了什么；state diff 是世界<b>变成</b>了什么。<br>还有一条：<b>失败的交易，logs 全部作废</b>（不进 receipt），但 trace 里仍能看到整个执行过程和 revert 原因——分析失败的攻击尝试必须用 trace。</div>
+    <h4>TVL：那个被引用最多、也最容易造假的数字</h4>
+    <p>TVL 的定义很朴素：锁在协议合约里的代币价值。问题全在「怎么数」。</p>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 15</span><span class="lab-title">1 个 BNB 能刷出多少 TVL</span></div>
+    <div class="lab-body">
+      <p class="lab-note">循环质押（looping）：存进去 → 借出来 → 再存进去 → 再借出来……本金一分没多，账面存款却在滚。下面用 Venus 这类借贷协议的参数举例。</p>
+      <div class="grid2">
+        <div class="field"><label for="tvLtv">协议 LTV（%）</label><input type="range" id="tvLtv" min="20" max="90" step="1" value="75"><div class="lab-note" id="tvLtvV">75%</div></div>
+        <div class="field"><label for="tvRounds">循环轮数</label><input type="range" id="tvRounds" min="1" max="20" step="1" value="6"><div class="lab-note" id="tvRoundsV">6 轮</div></div>
+      </div>
+      <div class="fig"><div class="fig-t">每一轮的存款累积</div><div class="fig-s">灰色是本金（始终是 1 BNB），橙色是靠借贷滚出来的部分</div>
+        <div class="chartwrap"><canvas id="tvCanvas" height="190"></canvas><div class="ctip" id="tip_tvCanvas"></div></div></div>
+      <div class="grid3">
+        <div class="field"><label>账面总存款</label><div class="readout" id="tvTotal">—</div></div>
+        <div class="field"><label>净资产（真实本金）</label><div class="readout good" id="tvNet">—</div></div>
+        <div class="field"><label>虚增倍数上限 1/(1−LTV)</label><div class="readout bad" id="tvMax">—</div></div>
+      </div>
+      <p class="lab-note" id="tvMsg"></p>
+    </div>
+  </div>
+  <div class="prose">
+    <div class="warn"><b>三个口径陷阱，看到任何 TVL 数字先过一遍：</b><br>
+    ① <b>跨协议双重计算</b>：存 1 ETH 到流动性质押协议（+1）→ 拿到的凭证代币存进借贷协议（+1）→ 借出稳定币存进 DEX（又 +1）。同一笔本金被计了三次以上。主流数据站默认把流动性质押排除出「链 TVL」，但那只堵住了第一层。<br>
+    ② <b>循环质押</b>：就是上面那个模拟。<b>该看的是净 TVL = 总存款 − 总借款</b>，不是「总存款」。<br>
+    ③ <b>计价单位</b>：TVL 以美元计价，<b>币价涨 50%，TVL 自动涨 50%，哪怕一分新钱都没进来</b>。想看资金流入，必须看以代币计价的数量变化。这是媒体最常误读的一条。</div>
+    <p class="note">补充一句诚实的：主流数据站的公开文档明确说明了「同一协议内不重复计算」和「流动性质押默认不计入链 TVL」，但<b>对循环质押如何处理并没有公开的明文规则</b>——所以本页不对此下断言，只教你自己识别。</p>
+  </div>
+</section>
+
+<section class="chap" id="c15" data-part="链上数据">
+  <div class="chap-head"><span class="chap-num">17</span><h3>刷量与地址聚类：启发式不是证明</h3></div>
+  <div class="prose">
+    <p class="lead">「链上数据是公开透明的」这句话有一半是对的。数据确实公开，但<b>数据的含义要靠推断</b>，而推断用的全是启发式——一堆在大多数情况下成立、在关键情况下可能完全失效的经验规则。</p>
+    <h4>洗盘交易：自己跟自己买</h4>
+    <p>识别方法的核心是在「地址 → 地址」的转移图里找<b>闭环</b>：A→B→C→A 意味着资产绕了一圈回到起点，这在正常交易里没有理由发生。学术上用的是强连通分量分析。</p>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 16</span><span class="lab-title">在转账图里找出刷量的那一组</span></div>
+    <div class="lab-body">
+      <p class="lab-note">下面是一小段转账记录。<b>点出你认为在刷量的那些地址</b>——提示：找闭环。</p>
+      <div class="fig"><div class="chartwrap"><canvas id="wtCanvas" height="270"></canvas></div></div>
+      <div class="row"><span class="readout" id="wtScore" style="font-size:1rem">已选 0 个</span><button id="wtCheck">看答案</button><button class="ghost" id="wtNew">换一组</button></div>
+      <p class="lab-note" id="wtMsg">点画布上的节点来选中或取消。</p>
+      <div class="scroller"><table class="t narrow"><thead><tr><th>NFT 市场</th><th>有交易挖矿激励</th><th>刷量占笔数</th><th>刷量占成交额</th></tr></thead>
+      <tbody>
+        <tr><td>OpenSea</td><td>无</td><td class="m">0.5%</td><td class="m">25.1%</td></tr>
+        <tr><td>Blur</td><td>无</td><td class="m">9.0%</td><td class="m">29.9%</td></tr>
+        <tr><td><b>LooksRare</b></td><td><b>有</b></td><td class="m">22.1%</td><td class="m"><b>94.5%</b></td></tr>
+        <tr><td><b>X2Y2</b></td><td><b>有</b></td><td class="m">20.6%</td><td class="m"><b>84.2%</b></td></tr>
+      </tbody></table></div>
+      <p class="lab-note">这张表来自一项分析了 2500 万笔交易的研究，结论极其干净：<b>凡是有交易挖矿激励的市场，其成交额的 84%–95% 是刷出来的。</b>激励设计直接决定了数据的可信度——<b>看任何数据之前，先看它背后有没有人被激励去把它做大</b>。</p>
+    </div>
+  </div>
+  <div class="prose">
+    <h4>比特币地址聚类的两个经典启发式</h4>
+    <ul>
+      <li><b>共同输入所有权</b>：一笔交易有多个输入，就假设这些输入属于同一个人（因为花掉它们需要同时持有全部私钥）。这个假设出自中本聪的白皮书，而比特币维基直言这是<b>「论文里为数不多的错误之一」</b>——白皮书把它当成永远成立的性质，它其实只是个启发式。到 2021 年底的区块高度，它单独能把地址数<b>归并掉约一半</b>。</li>
+      <li><b>找零地址</b>：一笔交易只有 1 个输入、2 个输出，其中一个是从未出现过的新地址、另一个是复用地址，那么新地址就是找零，归入付款方。单独使用能再归并约 15%。四个启发式叠加可达 70%，把 8.7 亿个地址收缩到约 2.5 亿个簇。</li>
+    </ul>
+    <p><b>它们什么时候失效：</b>CoinJoin（多个陌生人协作构造一笔交易，专门为破坏第一条启发式而设计）；PayJoin（付款方和收款方各出一个输入，不仅破坏聚类，还会<b>主动制造错误的归并</b>）；交易所批量提币（输入全属交易所，输出属上千个用户，与找零启发式组合使用会灾难性误判）；整数金额判据的反例（向交易所充值恰好 0.5 BTC 时，「整数输出是支付、零头是找零」这条规则完全反转）。</p>
+    <div class="warn"><b>这一章最该记住的不是方法，是它的认识论边界。</b>相关论文明确承认：<b>由于缺乏真实标注数据，这些启发式的假阳性率无法被量化。</b>换句话说——所有链上分析公司报告里的「某地址属于某实体」，都建立在一套<b>没人能验证误报率</b>的推断之上。宏观统计上它们有效；<b>但「宏观上有效」不等于「对你这个具体地址的判断是对的」</b>。看到「某巨鲸转移了 X 枚」这类新闻时，先想想这句话。</div>
+  </div>
+</section>
+
+<div class="part">
+  <span class="pn">PART IV</span><h2>代币经济层</h2>
+  <p class="pd">两章。一个代币值多少钱，最终不取决于叙事，取决于<b>有多少枚、什么时候进入流通、以及拿到它的人为什么要卖</b>。</p>
+</div>
+
+<section class="chap" id="c16" data-part="代币经济">
+  <div class="chap-head"><span class="chap-num">18</span><h3>FDV 与解锁：需要多少新钱才能不跌</h3></div>
+  <div class="prose">
+    <p class="lead">第一课讲过「市值 = 单价 × 流通量」。这一章讲它的孪生兄弟：<span class="kw">完全稀释估值（FDV）</span> = 单价 × <b>全部</b>供应量。两者的比值叫<b>流通比例</b>，它是判断一个新币危险程度最快的一个指标。</p>
+    <div class="fml">流通市值 = 价格 × 流通量
+FDV     = 价格 × 总量（或最大供应量）
+流通比例 = 流通市值 / FDV = 流通量 / 总量</div>
+    <p><b>为什么低流通高 FDV 危险：</b>价格是由极薄的流通盘决定的，而 FDV 是拿这个价格乘以全部供应量算出来的。<b>如果流通比例只有 5%，那么等全部解锁完成时，要维持同样的 FDV，市场需要吸收 20 倍于当前流通盘的卖压。</b>这不是「会不会跌」的问题，是「需要多少新增资金才能不跌」的问题。</p>
+    <div class="warn"><b>口径陷阱：</b>FDV 的分母用「最大供应量」还是「总供应量」，各家数据源不一致；对<b>无上限增发</b>的代币，FDV 这个概念本身就失效；对有销毁机制的代币，FDV 会持续下修。<b>同一个币在两家网站上 FDV 不一样是常态，不是谁算错了。</b></div>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 17</span><span class="lab-title">解锁曲线与抛压</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="ukFloat">初始流通比例（%）</label><input type="range" id="ukFloat" min="2" max="60" step="1" value="12"><div class="lab-note" id="ukFloatV">12%</div></div>
+        <div class="field"><label for="ukCliff">Cliff（月）</label><input type="range" id="ukCliff" min="0" max="24" step="1" value="12"><div class="lab-note" id="ukCliffV">12 个月</div></div>
+        <div class="field"><label for="ukVest">其后线性归属（月）</label><input type="range" id="ukVest" min="6" max="48" step="1" value="24"><div class="lab-note" id="ukVestV">24 个月</div></div>
+      </div>
+      <div class="fig"><div class="fig-t">流通量随时间变化</div><div class="fig-s">悬崖到期那一天是单点冲击，之后是持续抛压</div>
+        <div class="chartwrap"><canvas id="ukCanvas" height="220"></canvas><div class="ctip" id="tip_ukCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s2)"></i>流通量占总量</span><span><i style="background:var(--s1)"></i>当月新解锁</span></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>悬崖到期当天新增流通</label><div class="readout bad" id="ukShock">—</div></div>
+        <div class="field"><label>相当于当时流通盘的</label><div class="readout" id="ukRatio">—</div></div>
+        <div class="field"><label>要维持 FDV 需吸收</label><div class="readout" id="ukAbsorb">—</div></div>
+      </div>
+      <p class="lab-note" id="ukMsg"></p>
+    </div>
+  </div>
+  <div class="prose">
+    <h4>两个反直觉的事实</h4>
+    <ul>
+      <li><b>「解锁 = VC 砸盘」是过度简化。</b>按 2025 年的统计，全年解锁总价值约 <b>974 亿美元</b>，其中来自团队和投资人的只有约 <b>188 亿（不到 20%）</b>；<b>80% 以上来自社区、生态基金、国库、激励和流动性配置</b>。真正的抛压来源比叙事复杂得多。</li>
+      <li><b>解锁是公开信息，冲击往往提前发生。</b>解锁日期写在白皮书里、人人可查。在一个信息被充分定价的市场里，抛压应该在解锁<b>之前</b>就被计入价格（提前对冲、提前减仓），而不是在解锁当天。所以实证上经常观察到「解锁前阴跌、解锁日反而反弹」。</li>
+    </ul>
+    <p class="note">关于「解锁前 X 天平均跌 Y%」这类数字：我没有找到可靠的公开统计能支撑一个具体数值（现有的一份学术预印本样本只有 52 个事件，且其具体结论无法核实）。<b>所以本页不给这个数字</b>——但这恰恰是个好练习：拿公开的解锁日历和价格数据，自己做一次事件研究，算累积异常收益。<b>能自己算的东西，就别信别人的截图。</b></p>
+    <h4>反方向的例子：BNB 的销毁机制</h4>
+    <p>解锁是往流通里加币，销毁是从流通里减币。BNB 用的是两套并行的机制，值得当作「供应侧设计」的样本来看：</p>
+    <ul>
+      <li><b>季度自动销毁</b>：按公式 <code>B = N / (100 × P) × K</code> 计算，其中 N 是本季度出块数、P 是本季度 BNB 平均美元价、K 是常数（初始 1000）。注意 <b>价格在分母上——价格越低，销毁越多</b>，这是个刻意设计的逆周期机制。<br><span class="note">但这里有个必须说明的细节：由于 2025–2026 年连续三次硬分叉把出块时间从 3 秒压到 0.45 秒，分子 N（出块数）暴涨了六倍多，官方已在第 36 次销毁公告中说明<b>公式参数被相应调整过</b>，以维持原设计意图。这是个很好的例子——<b>写死在公式里的参数，会被链本身的演进打破。</b></span></li>
+      <li><b>实时销毁（BEP-95）</b>：每个区块销毁验证者所收 gas 费的固定比例（初始 10%，可由验证者治理调整），累计已销毁约 29.1 万枚。</li>
+    </ul>
+    <p>目标是从创世的 2 亿枚烧到 1 亿枚。截至 2026 年 7 月的第 36 次销毁后，总量降至约 <b>1.3317 亿枚</b>，即累计已销毁约 <b>6683 万枚</b>。</p>
+    <div class="warn"><b>但别把「通缩」直接等同于「会涨」。</b>销毁减少的是供给，价格还取决于需求；而且<b>流通量和总量在 BNB 上几乎相等</b>（约 1.3316 亿 vs 1.3317 亿），意味着这里不存在「未来解锁抛压」这个变量——它的风险结构和一个流通比例只有 12% 的新币<b>完全不是一回事</b>。这也正是本章想教的：<b>先看供应结构，再看叙事。</b></div>
+  </div>
+</section>
+
+<section class="chap" id="c17" data-part="代币经济">
+  <div class="chap-head"><span class="chap-num">19</span><h3>空投的真实数学，与投票权的集中度</h3></div>
+  <div class="prose">
+    <p class="lead">空投在叙事里是「免费的钱」。在经济学上，它是<b>项目方用一次性代币支付去购买用户</b>——一笔获客成本。下面这几个公开数字，给出了这笔交易的真实价格。</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>指标</th><th>数值</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td>TGE 时<b>即刻卖出</b>的接收者比例</td><td class="m"><b>64%</b></td><td>三分之二的人拿到就走</td></tr>
+      <tr><td>30 天内被抛售的代币比例</td><td class="m">50–70%</td><td>—</td></tr>
+      <tr><td>某大型再质押项目：前两周内完成的抛售</td><td class="m">80%</td><td>—</td></tr>
+      <tr><td>三个月内代币贬值的比例</td><td class="m"><b>88%</b></td><td>绝大多数空投币在三个月内跌破发放价</td></tr>
+      <tr><td>某跨链协议剔除的女巫钱包</td><td class="m"><b>803,273 个（占申领者 59%）</b></td><td>过半申领者是同一批人开的小号</td></tr>
+      <tr><td>大型空投中女巫的普遍占比</td><td class="m">最高约 30%</td><td>—</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 18</span><span class="lab-title">算一算这笔获客成本</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="adTotal">空投总价值（万美元）</label><input type="number" id="adTotal" value="12000" min="1" step="100"></div>
+        <div class="field"><label for="adWallets">接收钱包数（万个）</label><input type="number" id="adWallets" value="9.4" min="0.01" step="0.1"></div>
+        <div class="field"><label for="adSybil">女巫比例（%）</label><input type="range" id="adSybil" min="0" max="80" step="1" value="30"><div class="lab-note" id="adSybilV">30%</div></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="adRetain">90 天后仍在使用的比例（%）</label><input type="range" id="adRetain" min="1" max="50" step="1" value="8"><div class="lab-note" id="adRetainV">8%</div></div>
+        <div class="field"><label>每获得一个真实留存用户，实际花了</label><div class="readout bad" id="adCac">—</div></div>
+      </div>
+      <p class="lab-note" id="adMsg"></p>
+      <div class="tip"><b>这个数字通常会大到离谱</b>——因为分母被女巫率和留存率连乘削了两次。它解释了为什么 2026 年的发行结构在往「更高初始流通、更短悬崖、多轮而非一次性发放」的方向调整：一次性大额空投的获客效率实在太差。<br>对普通人的含义则是另一面：<b>你在「撸空投」上投入的时间和 gas，是在和几十万个专业女巫工作室竞争同一个奖池</b>。算一算你的时间成本，再决定值不值。</div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h4>治理：一人一票，还是一币一票</h4>
+    <p>DAO 的投票权几乎都按持币量计算。所以「去中心化治理」这句话是否成立，是一个可以直接<b>算出来</b>的问题。三个常用指标：</p>
+    <ul>
+      <li><b>前 N 地址占比</b>：最直观，但对总地址数敏感。</li>
+      <li><b>基尼系数</b>：0 是完全平均、1 是完全集中。在链上语境下几乎必然趋近 1（长尾里有海量零余额地址），<b>区分度很差</b>，慎用。</li>
+      <li><b>中本聪系数</b>：<b>需要多少个最大的持有者串通，才能达到控制阈值</b>（通常取 50% 或提案通过线）。这个数字最有信息量——如果答案是 4，那「去中心化」就只是个词。</li>
+    </ul>
+  </div>
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 19</span><span class="lab-title">中本聪系数：几个人就能说了算</span></div>
+    <div class="lab-body">
+      <p class="lab-note">调整持币分布的集中程度（幂律指数越小越集中），看三个指标怎么变。</p>
+      <div class="grid3">
+        <div class="field"><label for="gvAlpha">分布集中度</label><input type="range" id="gvAlpha" min="60" max="240" step="5" value="110"><div class="lab-note" id="gvAlphaV">—</div></div>
+        <div class="field"><label for="gvThresh">控制阈值（%）</label><input type="range" id="gvThresh" min="20" max="67" step="1" value="50"><div class="lab-note" id="gvThreshV">50%</div></div>
+        <div class="field"><label for="gvQuorum">实际投票率（%）</label><input type="range" id="gvQuorum" min="1" max="100" step="1" value="12"><div class="lab-note" id="gvQuorumV">12%</div></div>
+      </div>
+      <div class="fig"><div class="fig-t">持币分布（前 40 名）</div><div class="fig-s">深色是达到控制阈值所需的那几个地址</div>
+        <div class="chartwrap"><canvas id="gvCanvas" height="190"></canvas><div class="ctip" id="tip_gvCanvas"></div></div></div>
+      <div class="grid3">
+        <div class="field"><label>中本聪系数</label><div class="readout bad" id="gvNak">—</div></div>
+        <div class="field"><label>前 10 地址占比</label><div class="readout" id="gvTop10">—</div></div>
+        <div class="field"><label>考虑投票率后的实际系数</label><div class="readout bad" id="gvReal">—</div></div>
+      </div>
+      <p class="lab-note" id="gvMsg"></p>
+      <div class="warn"><b>投票率这一栏是关键。</b>大多数 DAO 的实际投票率只有个位数到十几个百分点。当只有 12% 的代币参与投票时，<b>控制半数投票权所需的地址数会大幅下降</b>——名义上的分散和实际上的控制权是两回事。看一个 DAO 是否真的去中心化，要看<b>历史提案的实际投票分布</b>，不是看代币持有人总数。</div>
+    </div>
+  </div>
+</section>
+
+<div class="part">
+  <span class="pn">PART V</span><h2>排序与锚定层</h2>
+  <p class="pd">两章。前面讲的都是「交易进了区块之后」的事；这两章讲的是<b>交易在进区块之前被谁看见、以及「1 美元」这个承诺在压力下怎么断裂</b>。一个接着第 15 章把三明治算到小数点后，一个把第二课第 07 章的三种稳定币各自压到断。两章都只讲机制与模拟，不含任何操作。</p>
+</div>
+
+<section class="chap" id="c18" data-part="排序与锚定">
+  <div class="chap-head"><span class="chap-num">20</span><h3>三明治的数学：你的滑点容忍度是怎么变成别人利润的</h3></div>
+  <div class="prose">
+    <p class="lead">第 15 章讲了三明治是什么、BNB Chain 怎么把它按下去 95%。这一章把它<b>算出来</b>：攻击者到底抢跑多少、你到底少拿多少、为什么它的利润几乎精确等于你设的那个百分比。算清楚之后，「滑点容忍度」这个参数你会换一种方式看。</p>
+    <p>三明治成立只需要三个条件，缺一不可：① 攻击者能<b>看见</b>你的交易；② 攻击者能把自己的交易<b>排在你前后</b>；③ 你的<b>滑点容忍度</b>给了它空间——你愿意接受最差价格比报价差 1%，它就把这 1% 拿走。</p>
+    <p>第 15 章的三层防护，对应的正是这三个条件：私有 RPC 拿掉 ①，白名单 builder 的过滤器拿掉 ②，小滑点压缩 ③。而 ① 和 ② 之所以能由 builder 来决定，是因为 BSC 在 2024 年通过 BEP-322 把「谁来排序」这件事从验证者手里交给了 builder——这是下面第一个深入要讲的。③ 始终在你手里，这是下面实验要拨的。</p>
+    <div class="deep-row">
+      <button type="button" class="deep" data-deep="d-mev-pbs">BEP-322：BSC 的 builder 市场是怎么运转的</button>
+      <button type="button" class="deep" data-deep="d-mev-good">为什么 0.45 秒出块消灭不了三明治，以及「好 MEV」是什么</button>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 20</span><span class="lab-title">把你的滑点容忍度喂给三明治机器人</span></div>
+    <div class="lab-body">
+      <p class="lab-note">一个真实的恒定乘积池（第二课第 05 章的公式，手续费 0.25%）。你用 USDT 买 BNB，攻击者看到后计算<b>恰好把你推到滑点上限</b>的抢跑量。拖动滑点容忍度，看它的利润怎么变；再把通道切到私有，看条件 ① 消失后发生什么。</p>
+      <div class="grid3">
+        <div class="field"><label for="swPool">池子深度（BNB，USDT 按 600 配平）</label><input type="number" id="swPool" value="20000" min="100" step="1000"></div>
+        <div class="field"><label for="swIn">你买入用的 USDT</label><input type="number" id="swIn" value="50000" min="10" step="1000"></div>
+        <div class="field"><label for="swRoute">你的交易走哪条路</label><select id="swRoute"><option value="public">公开内存池（所有人可见）</option><option value="private">私有通道 / MEV 保护（只有 builder 可见）</option></select></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="swTol">你设的滑点容忍度（%）</label><input type="range" id="swTol" min="0.1" max="5" step="0.1" value="1"><div class="lab-note" id="swTolV">1.0%</div></div>
+        <div class="field"><label>区块内的排序（builder 看到的）</label><div class="seq" id="swSeq"></div></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>你实际拿到的 BNB</label><div class="readout" id="swGot">—</div></div>
+        <div class="field"><label>比无人夹击时少拿</label><div class="readout" id="swLoss">—</div></div>
+        <div class="field"><label>攻击者净利润（USDT）</label><div class="readout" id="swProfit">—</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t">攻击者利润随你的滑点容忍度变化</div>
+        <div class="fig-s">橙点是你当前的设置。注意曲线不过原点——容忍度为零时，三明治无利可图，但你的交易也大概率会失败。</div>
+        <div class="chartwrap"><canvas id="swCanvas" height="220"></canvas><div class="ctip" id="tip_swCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>攻击者利润</span><span><i style="background:var(--s3)"></i>你的额外损失</span><span><i style="background:var(--s2)"></i>当前</span></div>
+      </div>
+      <p class="lab-note" id="swMsg"></p>
+      <div class="warn"><b>两个容易被说反的结论。</b>一、三明治的利润几乎等于你的损失——它不是「从市场里」赚的，是从你设的那个百分比里拿的；二、<b>私有通道不是免费午餐</b>：你把「看见你交易」的权利从所有人手里收回，交给了一个或几个 builder——它们不夹你，是因为声誉和商业模式，不是因为做不到。这仍然是一个信任假设，只是换了对象。</div>
+    </div>
+  </div>
+</section>
+
+<template id="d-mev-pbs" data-title="BEP-322：BSC 的 builder 市场是怎么运转的">
+  <p>以太坊在 2022 年合并后通过 MEV-Boost 形成了「提议者–构建者分离」（PBS）：验证者只负责签名，区块内容由专业的 builder 组装并出价。BSC 在 2024 年初通过 BEP-322 把同样的结构搬了过来，但为了迁就自己的手续费分配模型做了几处改动。</p>
+  <h4>一笔交易的路径</h4>
+  <ol>
+    <li>你的交易进入公开内存池，或者通过钱包的「MEV 保护」直接发给某个 builder（不进公开池）；</li>
+    <li>builder 收集交易与搜索者提交的 bundle（比如三明治的前后两笔），组装成整块，并向当轮的验证者<b>出价</b>——出价就是它愿意付给验证者的金额；</li>
+    <li>验证者通过 BEP-322 定义的 Builder API 同时接入多个 builder，<b>选出价最高的那个块</b>签名出块；</li>
+    <li>验证者在块里插入一笔零 gas 的记账交易，把 builder 的付款记到一个 payout 合约；builder 事后在链上领取。这一步是 BSC 独有的，为的是不破坏「gas 费在所有验证者之间分配」的原有模型。</li>
+  </ol>
+  <h4>它改变了什么</h4>
+  <ul>
+    <li><b>排序权集中了。</b>验证者不再自己排序，排序由少数 builder 决定。这既是「私有通道能防三明治」的前提，也是新的信任集中点。</li>
+    <li><b>MEV 收入被制度化地分给了验证者。</b>三明治和套利的利润，一部分经由 builder 出价流向验证者——再经由质押流向委托人。</li>
+    <li><b>搜索者之间的竞争变成了出价竞争。</b>谁出价高谁的 bundle 进块，这压缩了单次三明治的利润率，但没有消灭它。</li>
+  </ul>
+  <p class="src">规范见 BEP-322 与 BNB Chain 官方文档的 MEV 章节；各 builder 的市场份额随时间变化很大，本页不引用具体比例。</p>
+</template>
+
+<template id="d-mev-good" data-title="为什么 0.45 秒出块消灭不了三明治，以及「好 MEV」是什么">
+  <h4>出块快，不等于排序公平</h4>
+  <p>第 15 章把出块时间从 3 秒压到 0.45 秒列为一条「结构性助攻」——这是对的，但要说清它帮的是哪一环。三明治的前后两笔和你的那笔<b>在同一个块里</b>，它争的不是「下一块之前的时间」，而是「块内的位置」。块内位置由 builder 决定，与出块间隔无关。0.45 秒压缩的是机器人<b>观察公开内存池、计算、投递 bundle</b> 的窗口，这让粗糙的机器人掉队；但 builder 自己的排序是自动化的，几十毫秒足够。所以真正把三明治按下去 95% 的是 builder 白名单里的过滤器，不是出块速度——两者叠加才有那个数字。</p>
+  <p>出块快真正改变的是另一件事：<b>跨块的套利与清算窗口变短</b>，使得「先看到价格变化再行动」的策略利润下降——这对抢跑清算、跨 DEX 套利一类 MEV 有压制，对三明治几乎没有。</p>
+  <h4>不是所有 MEV 都在伤害你</h4>
+  <div class="scroller"><table class="t">
+    <thead><tr><th>类型</th><th>谁付钱</th><th>对普通用户</th></tr></thead>
+    <tbody>
+      <tr><td><b>三明治</b></td><td>被夹的那个用户</td><td>纯损失</td></tr>
+      <tr><td><b>尾随套利（backrun）</b></td><td>没有直接受害者——它把你交易造成的价格偏差抹平，利润来自不同池子间的价差</td><td>中性，甚至让下一个用户的价格更准</td></tr>
+      <tr><td><b>清算</b></td><td>被清算的借款人（第 13 章的清算罚金）</td><td>对借款人是损失，但对协议偿付能力是必要的</td></tr>
+      <tr><td><b>抢跑（frontrun）</b></td><td>原交易的发起者</td><td>损失：你发现的机会被别人先拿走</td></tr>
+    </tbody>
+  </table></div>
+  <p>所以「MEV 保护」保护的主要是第一行。一些私有通道还会把尾随套利的利润<b>返还一部分</b>给被尾随的用户——这是 2025–2026 年 builder 之间竞争的一个方向，也是为什么同样一笔交易在不同钱包里的到手数量会有细微差别。</p>
+  <p class="src">分类沿用 Flashbots 等研究机构的通用口径；本页不比较具体钱包或 builder 的返还政策。</p>
+</template>
+
+<section class="chap" id="c19" data-part="排序与锚定">
+  <div class="chap-head"><span class="chap-num">21</span><h3>稳定币脱锚：三种「1 美元」各自怎么断</h3></div>
+  <div class="prose">
+    <p class="lead">第二课第 07 章列过三种稳定币机制；这一章把它们各自的<b>断裂路径</b>做成可以拨的模拟。三种机制的表面都是「1 美元」，但压力来的时候，一种是储备不够卖、一种是抵押不够清、一种是信心不够撑——<b>脱锚的形状完全不同</b>，能提前看出来的信号也不同。</p>
+    <p>先把三种机制的「压力传导链」写出来：</p>
+    <ul>
+      <li><b>法币储备型</b>：赎回潮 → 先用现金与短期国债兑付 → 用完后只能暂停赎回（或折价变卖其余资产）→ 可收回价值 &lt; 面值 → 二级市场按可收回价值定价。关键变量是<b>储备里有多少是真正当天能变现的</b>。</li>
+      <li><b>超额抵押型</b>：抵押品暴跌 → 仓位跌破清算线 → 清算人替系统卖抵押品还债 → 若跌得比清算速度快，留下坏账 → 系统整体抵押率 &lt; 100%。关键变量是<b>清算能力与跌速的赛跑</b>。</li>
+      <li><b>算法型</b>：赎回 → 增发支撑币换给赎回者 → 支撑币市值被稀释、价格下跌 → 支撑币总市值跌到接近稳定币供应量 → 市场意识到「赎回的人会拿到越来越不值钱的东西」→ 更多人赎回。关键变量是<b>反身性系数</b>：每赎回 1% 的供应，支撑币跌几个百分点。</li>
+    </ul>
+    <div class="deep-row">
+      <button type="button" class="deep" data-deep="d-peg-model">模拟用的方程，以及它们故意忽略了什么</button>
+      <button type="button" class="deep" data-deep="d-peg-cases">2022 年 UST 与 2023 年 USDC：两次脱锚对照三条路径</button>
+      <button type="button" class="deep" data-deep="d-peg-rules">2026 年的监管在管哪个变量</button>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 21</span><span class="lab-title">给一枚稳定币施压 30 天</span></div>
+    <div class="lab-body">
+      <p class="lab-note">选一种机制，拨它的关键变量，看二级市场价格怎么走、在第几天跌破 0.98。三种机制共用同一个「每日赎回压力」滑杆——对照的意义就在于：同样的压力，三种机制断在不同的地方。</p>
+      <div class="grid3">
+        <div class="field"><label for="pgMode">机制</label><select id="pgMode"><option value="fiat">法币储备型</option><option value="cdp">超额抵押型</option><option value="algo">算法型</option></select></div>
+        <div class="field"><label for="pgRedeem">每日赎回压力（占供应量 %）</label><input type="range" id="pgRedeem" min="0" max="25" step="0.5" value="5"><div class="lab-note" id="pgRedeemV">5%</div></div>
+        <div class="field"><label for="pgPanic">恐慌放大：价格每跌 1%，赎回增加</label><input type="range" id="pgPanic" min="0" max="10" step="0.5" value="3"><div class="lab-note" id="pgPanicV">3 个百分点</div></div>
+      </div>
+      <div class="grid3">
+        <div class="field" id="pgFLiq"><label for="pgLiq">储备里现金与短期国债占比（%）</label><input type="range" id="pgLiq" min="10" max="100" step="1" value="85"><div class="lab-note" id="pgLiqV">85%</div></div>
+        <div class="field" id="pgFHair"><label for="pgHair">其余资产被迫变卖时的折价（%）</label><input type="range" id="pgHair" min="0" max="80" step="1" value="30"><div class="lab-note" id="pgHairV">30%</div></div>
+        <div class="field" id="pgFCR" hidden><label for="pgCR">系统平均抵押率（%）</label><input type="range" id="pgCR" min="105" max="300" step="5" value="160"><div class="lab-note" id="pgCRV">160%</div></div>
+        <div class="field" id="pgFDrop" hidden><label for="pgDrop">抵押品每日跌幅（%）</label><input type="range" id="pgDrop" min="0" max="25" step="0.5" value="6"><div class="lab-note" id="pgDropV">6%</div></div>
+        <div class="field" id="pgFCap" hidden><label for="pgCap">清算能力（每日最多处理的债务 %）</label><input type="range" id="pgCap" min="1" max="50" step="1" value="10"><div class="lab-note" id="pgCapV">10%</div></div>
+        <div class="field" id="pgFBack" hidden><label for="pgBack">支撑币市值 ÷ 稳定币供应</label><input type="range" id="pgBack" min="0.5" max="10" step="0.1" value="3"><div class="lab-note" id="pgBackV">3.0×</div></div>
+        <div class="field" id="pgFRef" hidden><label for="pgRef">反身性：每赎回 1% 供应，支撑币跌</label><input type="range" id="pgRef" min="0" max="8" step="0.25" value="2"><div class="lab-note" id="pgRefV">2%</div></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>跌破 0.98 在第几天</label><div class="readout" id="pgDay">—</div></div>
+        <div class="field"><label>30 天内最低价</label><div class="readout" id="pgMin">—</div></div>
+        <div class="field"><label>第 30 天的状态</label><div class="readout" id="pgEnd" style="font-size:1rem">—</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t">二级市场价格（左轴）与「支撑率」（右轴）</div>
+        <div class="fig-s" id="pgFigS">支撑率：法币型 = 可变现储备 ÷ 剩余供应；抵押型 = 抵押品价值 ÷ 债务；算法型 = 支撑币市值 ÷ 剩余供应。跌到 1 以下就是没有东西撑了。</div>
+        <div class="chartwrap"><canvas id="pgCanvas" height="230"></canvas><div class="ctip" id="tip_pgCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>价格</span><span><i style="background:var(--s2)"></i>支撑率</span><span><i style="background:var(--danger)"></i>0.98</span></div>
+      </div>
+      <p class="lab-note" id="pgMsg"></p>
+      <div class="tip"><b>三种机制对「恐慌放大」的敏感度完全不同——这是这个实验最该看的地方。</b>法币型在储备耗尽之前对恐慌几乎免疫（价格不跌，恐慌就不会自我强化）；抵押型的敏感点在抵押品价格而不在赎回；算法型对恐慌的敏感度是乘法的：赎回压低支撑币，支撑币下跌降低支撑率，支撑率下降引发更多赎回。<b>把反身性拨到 3 以上、支撑倍数拨到 2 以下，你会看到它在一周内归零</b>——那不是参数极端，是 2022 年 5 月的真实量级。</div>
+    </div>
+  </div>
+</section>
+
+<template id="d-peg-model" data-title="模拟用的方程，以及它们故意忽略了什么">
+  <p>实验 21 每个机制各一组离散日度方程，全都刻意写得简单——目的是让三种断裂路径的<b>形状</b>可以对照，不是复现任何一次真实事件。</p>
+  <h4>共用部分</h4>
+  <div class="fml">当日赎回 R<sub>t</sub> = S<sub>t−1</sub> × ( r + panic × (1 − P<sub>t−1</sub>) × 100 )　　S 是供应量，P 是昨日价格，r 是基础赎回率</div>
+  <h4>法币储备型</h4>
+  <p>储备分两桶：流动桶 L（现金与短期国债，按面值兑付）和非流动桶 N。赎回先扣 L，此时价格 = 1；L 用尽后发行方暂停赎回，二级市场按可收回价值定价：价格 = min(1, N × (1 − 折价) ÷ 剩余供应)。「折价」就是那部分资产被迫变现时的损失。</p>
+  <h4>超额抵押型</h4>
+  <p>抵押品价值 C 每日乘 (1 − 跌幅)；系统债务 D 即稳定币供应。当 C / D 低于清算线（模型里取 110%）时，清算人每日最多处理 cap × D 的债务：卖抵押品、销毁等额稳定币。若清算跟不上跌速，C 跌破 D 的部分成为坏账。价格 = min(1, C ÷ D)。赎回在这里表现为借款人还债销毁，对价格影响通过 D 的减少体现。</p>
+  <h4>算法型</h4>
+  <p>支撑币市值 B。每日赎回 R 的稳定币，系统增发价值 R 的支撑币给赎回者；这部分被立即卖出，支撑币价格按反身性系数下跌：B 乘 (1 − ref × R/S)。支撑率 = B ÷ S。价格 = min(1, 支撑率)。</p>
+  <h4>故意忽略的东西</h4>
+  <ul>
+    <li><b>套利者的买入</b>：现实中价格低于 1 时会有人买入并赎回套利，这在储备健康时会把价格拉回——模型只在「储备健康」时通过 min(1, ·) 隐含了这一点；</li>
+    <li><b>发行方的干预</b>：暂停赎回、动用外部资金、调整参数。这些是真实事件里决定结局的因素，但它们不是机制本身；</li>
+    <li><b>多日的市场微观结构</b>：盘口深度、交易所之间的价差、链上与链下的价差。2023 年 USDC 脱锚时不同交易所的最低价差了好几个百分点。</li>
+  </ul>
+  <p class="src">方程为本页自拟的教学模型，不对应任何具体协议的实现。</p>
+</template>
+
+<template id="d-peg-cases" data-title="2022 年 UST 与 2023 年 USDC：两次脱锚对照三条路径">
+  <div class="scroller"><table class="t">
+    <thead><tr><th></th><th>UST（2022 年 5 月）</th><th>USDC（2023 年 3 月）</th></tr></thead>
+    <tbody>
+      <tr><td><b>机制</b></td><td>算法型，支撑币 LUNA</td><td>法币储备型</td></tr>
+      <tr><td><b>触发</b></td><td>大额抛售引发脱锚，赎回 → 增发 LUNA → LUNA 下跌 → 支撑率下降 → 更多赎回</td><td>发行方披露约 33 亿美元储备存放在当时已被接管的硅谷银行</td></tr>
+      <tr><td><b>对应实验 21 的变量</b></td><td>反身性系数与支撑倍数——LUNA 市值在事发前已不足以覆盖 UST 供应的数倍</td><td>流动桶比例——那 33 亿在周末无法变现，相当于流动桶突然缩小</td></tr>
+      <tr><td><b>价格路径</b></td><td>数天内从 1 美元跌至几美分，<b>不可逆</b>；LUNA 供应从数亿枚增发到数万亿枚</td><td>周末最低到约 0.87–0.88 美元，周一监管宣布全额保障存款后<b>数小时内回到 1</b></td></tr>
+      <tr><td><b>能提前看到的信号</b></td><td>支撑率逼近 1、赎回量与 LUNA 增发量同步放大</td><td>储备构成披露里「银行存款」那一项的集中度</td></tr>
+    </tbody>
+  </table></div>
+  <p>两次事件的结局差异不在「跌了多少」，而在<b>可逆性</b>：法币型的脱锚是「暂时拿不到」，算法型的脱锚是「本来就没有」。把实验 21 的法币型折价拨到 80%、算法型反身性拨到 4，就能看到同样是跌到 0.8，一个有底、一个没有。</p>
+  <p class="src">事件经过以各方当时的公开披露为准；USDC 最低价因交易所而异。</p>
+</template>
+
+<template id="d-peg-rules" data-title="2026 年的监管在管哪个变量">
+  <p>把第一课第 08 章的政策要点翻译成实验 21 的变量，会发现各法域管的几乎都是<b>法币储备型的「流动桶」</b>，对算法型则是直接禁止。</p>
+  <ul>
+    <li><b>美国 GENIUS Act</b>：支付型稳定币必须 1:1 储备，储备限于现金、受保存款、短期国债、回购等高流动性资产；按月披露储备构成。翻译：强制流动桶 ≈ 100%、折价 ≈ 0。生效日为终局规则发布后 120 天或 2027 年 1 月 18 日（孰早），财政部 2026 年 8 月 17 日发布了征求意见稿。</li>
+    <li><b>欧盟 MiCA</b>：电子货币代币需有储备并受托管限制，且大规模代币有额外的流动性要求；算法型不被承认为合规稳定币。Tether 未取得授权，USDT 已从合规平台下架。</li>
+    <li><b>香港《稳定币条例》</b>：发行人持牌制，储备须足额、隔离、高流动性；2026 年 4 月首批发出 2 张牌照。</li>
+    <li><b>阿联酋（ADGM、央行支付代币条例）</b>：明文禁止算法稳定币。翻译：反身性这个变量被直接拿掉。</li>
+  </ul>
+  <p>没有任何一套规则在管<b>超额抵押型</b>的「清算能力与跌速的赛跑」——因为那是链上协议的参数，监管目前只管到发行人这一层。这也意味着：读一枚超额抵押稳定币的风险，只能靠第 13 章的清算数学和它自己的参数页，没有牌照可以替你看。</p>
+  <p class="src">政策要点与第一课第 08 章同步，截至 2026 年 8 月；不构成法律意见。</p>
+</template>
+
+
+<footer class="foot">
+  <p><b>关于这一页。</b>面向已经读完前两课的读者，讲的是机制原理与风险数学。<b>全篇不含任何投资建议、币种推荐、策略参数或收益预期</b>，也不包含任何实战操作步骤——所有内容都是模拟与推演，模拟器里的数字都是你自己拨出来的，与真实市场无关。所有计算都在你的浏览器里本地完成，页面不联网、不收集任何信息。</p>
+  <p><b>关于数据。</b>本页引用的事实核对到 <b><span data-reviewed="cn">2026 年 8 月 22 日</span></b>，涉及协议参数、漏洞事件、交易机制与统计数据。这个领域变化极快，且不同数据源口径常有出入——文中凡是有口径分歧或我无法核实的地方，都已明确标注。<b>请把这里的每一个数字都当成「需要你自己复核一遍」的起点，而不是终点。</b></p>
+  <p>系列：<a href="01-basics.html" target="_blank" rel="noopener">链上第一课</a> · <a href="02-advanced.html" target="_blank" rel="noopener">链上进阶课</a> · <a href="../dashboard/indicator-lab.html" target="_blank" rel="noopener">指标读法实验室</a></p>
+</footer>
+
+</main>
+</div></div>
+</body>
+</html>

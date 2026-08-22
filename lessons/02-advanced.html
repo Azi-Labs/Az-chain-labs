@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>链上进阶课 · Az-chain-labs</title>
+<meta name="description" content="默克尔树、共识、EVM 与 Rollup、AMM 定价与清算线、授权与签名钓鱼攻防，附 0 成本测试网跟做清单；2026 专题：跨链桥信任模型、EIP-7702、blob 费市场、零知识证明直觉。">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<link rel="icon" href="../assets/favicon.svg">
+<script src="../assets/site.js?v=4" defer></script>
+<script src="../assets/glossary.js?v=4" defer></script>
+<script src="../assets/labs.js?v=4" defer></script>
+<script src="../assets/shell.js?v=4" defer></script>
+<script src="02-advanced.js?v=3" defer></script>
+</head>
+<body data-unit="L2" data-base="../" class="ch-l2">
+<div class="wrap"><div class="layout">
+
+<nav class="rail" aria-label="本课目录">
+  <div class="rail-title">本课目录</div>
+  <div id="railList"></div>
+  <div class="rail-foot"></div>
+</nav>
+
+<main>
+
+<header class="hero">
+  <div class="eyebrow">进阶 · 第二课</div>
+  <h1>链上进阶课</h1>
+  <p class="sub">第一课讲的是“它是什么”。这一课讲的是<b>“它凭什么成立、以及它在哪里会碎”</b>——默克尔树、共识、EVM、AMM 的定价公式、清算线、签名授权的三种形态，以及 2025–2026 年真实发生过的那些盗窃案到底怎么得手的。十一章，十一个可动手的实验，最后一章是一份 0 成本的测试网跟做清单。<br><b>具体例子以 BNB Chain 为主</b>（BscScan、PancakeSwap、Venus、BSC 测试网）；共识、Rollup 这类在 BNB Chain 上没有对应物的机制，保留以太坊的版本<b>并明确标注</b>。</p>
+  <div class="hero-meta">
+    <span class="tag">15 个动手实验</span>
+    <span class="tag">约 85 分钟</span>
+    <span class="tag">建议先读完第一课</span>
+    <span class="tag">数据核到 2026-08</span>
+  </div>
+  </header>
+
+<div class="part">
+  <span class="pn">PART I</span><h2>技术原理层</h2>
+  <p class="pd">四章，回答同一个问题：一台不信任任何人的机器，怎么和几万台同样不信任任何人的机器，对同一本账达成一致。</p>
+</div>
+
+<section class="chap" id="c1" data-part="技术原理">
+  <div class="chap-head"><span class="chap-num">01</span><h3>默克尔树：手机凭什么能验证比特币</h3></div>
+  <div class="prose">
+    <p class="lead">一个区块里可能装着几千笔交易。如果你想确认“我那笔转账确实被打包了”，难道要下载整个区块？<span class="kw">默克尔树</span>让你只需要下载十几个哈希。</p>
+    <p>做法很简单：把所有交易两两配对做哈希，得到上一层；上一层再两两配对，一直合并到只剩一个值——这个值就是<span class="kw">默克尔根</span>，它被写进区块头。区块头只有 80 字节，而一棵有 1024 笔交易的树，验证任意一笔只需要 10 个哈希。</p>
+    <p>这就是轻节点（SPV）的全部秘密：手机钱包不存储整条链，只存所有区块头，然后向全节点要一条<span class="kw">默克尔证明</span>，自己算一遍，看能不能算回那个根。算得回来，说明这笔交易确实在这个区块里，而且提供证明的那个节点没法骗你。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 01</span><span class="lab-title">亲手走一条默克尔证明</span></div>
+    <div class="lab-body">
+      <p class="lab-note">下面是 8 笔交易构成的一棵真树（真的 SHA-256）。<b>点任意一片叶子</b>，看它到根的路径，以及验证它需要哪几个兄弟哈希。</p>
+      <div class="mk" id="mkBox"></div>
+      <div class="grid2">
+        <div class="field"><label>选中的交易</label><div class="hexout" id="mkSel">点上面任意一个叶子</div></div>
+        <div class="field"><label>验证它需要的兄弟哈希（默克尔证明）</label><div class="hexout" id="mkProof">—</div></div>
+      </div>
+      <div class="field"><label>改掉这笔交易的内容试试</label><input type="text" id="mkEdit" placeholder="先选一片叶子"></div>
+      <div class="hexout" id="mkRoot">—</div>
+      <p class="lab-note">留意两件事：<b>①</b> 8 笔交易只需要 3 个兄弟哈希（log₂8）就能验证，1024 笔也只需要 10 个——这是对数级的，所以手机扛得住；<b>②</b> 改动任意一笔，根一定会变，而根被写在区块头里、被工作量证明保护着。</p>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c2" data-part="技术原理">
+  <div class="chap-head"><span class="chap-num">02</span><h3>两种记账模型：UTXO 与账户</h3></div>
+  <div class="prose">
+    <p class="lead">比特币的链上<b>没有“余额”这个字段</b>。你钱包里显示的数字，是它替你把一堆零钱加起来算出来的。这不是实现细节，它决定了两条链上几乎所有其他东西的形态。</p>
+    <h4>UTXO：像现金</h4>
+    <p>比特币记的是一张张“<span class="kw">未花费的输出</span>”（UTXO），每一张都是不可分割的一笔钱，像现钞。你要付 3 块，手里只有一张 5 块，就得把这张 5 块整个花掉，其中 3 块给对方，2 块作为<span class="kw">找零</span>转回自己的一个新地址。原来那张 5 块随即作废。</p>
+    <h4>账户：像银行</h4>
+    <p>以太坊记的是“地址 → 余额”的映射，转账就是一边减一边加，跟银行账户一样直观。代价是每笔交易必须带一个递增的 <code>nonce</code> 来防重放，而且天然是串行的。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 02</span><span class="lab-title">同一笔转账，两种模型下发生了什么</span></div>
+    <div class="lab-body">
+      <div class="grid2">
+        <div class="field"><label>Alice 要转给 Bob（BTC / ETH）</label><input type="number" id="mdAmt" value="3" min="0" step="0.1"></div>
+        <div class="row" style="align-items:flex-end"><button id="mdGo">执行这笔转账</button><button class="ghost" id="mdReset">重置</button></div>
+      </div>
+      <div class="grid2">
+        <div class="fig">
+          <div class="fig-t">UTXO 模型（比特币）</div>
+          <div class="fig-s">Alice 的“钱包”其实是这些零钱的集合</div>
+          <div class="scroller"><table class="ledger" style="min-width:0"><thead><tr><th>UTXO</th><th>面额</th><th>归属</th><th>状态</th></tr></thead><tbody id="mdUtxo"></tbody></table></div>
+        </div>
+        <div class="fig">
+          <div class="fig-t">账户模型（以太坊）</div>
+          <div class="fig-s">链上直接存着每个地址的余额和 nonce</div>
+          <div class="scroller"><table class="ledger" style="min-width:0"><thead><tr><th>地址</th><th>余额</th><th>nonce</th></tr></thead><tbody id="mdAcct"></tbody></table></div>
+        </div>
+      </div>
+      <p class="lab-note" id="mdMsg">点“执行这笔转账”，看两边各自发生了什么。</p>
+      <div class="tip"><b>这个差别的实际后果：</b>比特币的隐私分析靠的是把找零地址串起来（所以“地址复用”特别伤隐私）；以太坊则因为有全局状态，才可能有智能合约——而 UTXO 模型下没有一个天然的“合约状态”能放在哪里。另外，UTXO 天然可并行验证，账户模型天然串行，这也是以太坊做并行执行要额外引入<b>区块级访问列表</b>的原因。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c3" data-part="技术原理">
+  <div class="chap-head"><span class="chap-num">03</span><h3>签名与共识：谁有资格写下一页</h3></div>
+  <div class="prose">
+    <p class="lead">两个常见误解先拆掉：<b>私钥不是用来加密的</b>，链上数据全是明文；私钥只做一件事——签名，证明“这条指令确实是这个地址的主人发的”。第二，<b>挖矿不是在“算出币”</b>，是在竞争记账权。</p>
+    <h4>椭圆曲线签名做什么</h4>
+    <p>以太坊用 secp256k1 上的 ECDSA；比特币的传统地址（P2PKH / P2WPKH）也是，<b>但自 2021 年 Taproot 激活后，P2TR 输出用的是同一条曲线上的 Schnorr 签名（BIP-340），不是 ECDSA</b>。另外，以太坊共识层的验证者密钥用的是 BLS12-381，和你钱包里那把执行层私钥是完全独立的两套体系。签名时用私钥对交易哈希生成一对数 <code>(r, s)</code>；任何人拿你的公钥和这对数，就能验证签名有效，但没人能从签名反推私钥。以太坊还能从签名里<b>恢复出公钥</b>，所以交易里根本不用附带公钥——这就是为什么以太坊地址是 20 字节而不是 33 字节。</p>
+    <div class="warn"><b>签名的两个真实陷阱：</b>① 同一个私钥，如果两次签名用了相同的随机数 <code>k</code>，私钥可以被直接解出来——历史上有钱包因为随机数生成器坏了而被批量盗空。② 签名只保证“是本人签的”，<b>完全不保证“本人知道自己签了什么”</b>——第 08–10 章讲的攻击几乎全部利用这一点。</div>
+    <h4>PoW 与 PoS：两种“下注”方式</h4>
+  </div>
+
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th></th><th>工作量证明 PoW（比特币）</th><th>权益证明 PoS（以太坊）</th></tr></thead>
+    <tbody>
+      <tr><td><b>你押上什么</b></td><td>电费和矿机——事前成本</td><td>质押的 ETH——事后可被罚没</td></tr>
+      <tr><td><b>作恶的代价</b></td><td>白烧电，拿不到奖励</td><td>被罚没（slashing）本金，且强制退出</td></tr>
+      <tr><td><b>最终性</b></td><td>概率性：确认数越多越难推翻，永远不是 100%</td><td>约 13 分钟（2 个 epoch）后达到经济最终性</td></tr>
+      <tr><td><b>门槛</b></td><td>买矿机，有电价优势才划算</td><td>32 ETH 起一个验证者；小额可通过质押池参与</td></tr>
+      <tr><td><b>能耗</b></td><td>极高，这是安全性的来源</td><td>约为 PoW 的万分之一量级</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <div class="tip"><b>BNB Chain 用的是第三种：PoSA（权益证明 + 权威证明）。</b>它不是上面两者中的任何一个，值得单独记一下——<b>45 个活跃验证者</b>（21 个 Cabinet + 24 个 Candidate），每个 epoch 从中选出 21 个负责出块，每天 00:00 UTC 按质押量重新选举。出块时间 <b>0.45 秒</b>，<b>2 个区块（约 1 秒）即达成最终性</b>。<br>代价是很清楚的：<b>验证者只有几十个，去中心化程度远低于以太坊的近 90 万个验证者</b>；换来的是速度和几乎为零的手续费。这是一个明确的权衡，不是一个优劣问题——但你应该知道自己在用哪一边。<br>下面这个实验模拟的是<b>以太坊的</b>验证者经济（32 ETH 门槛那一套），BNB Chain 上普通人参与质押走的是 Lista 这类流动性质押协议，机制不同。</div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 03</span><span class="lab-title">当一次以太坊验证者：奖励、离线与罚没</span></div>
+    <div class="lab-body">
+      <div class="grid2">
+        <div class="field"><label for="vsStake">你的质押量（ETH）</label><input type="range" id="vsStake" min="32" max="2048" step="32" value="32"><div class="note" id="vsStakeV">32 ETH</div></div>
+        <div class="field"><label for="vsApr">年化收益率（%）</label><input type="range" id="vsApr" min="2" max="6" step="0.1" value="3.4"><div class="note" id="vsAprV">3.4%</div></div>
+        <div class="field"><label for="vsOff">一年中离线天数</label><input type="range" id="vsOff" min="0" max="60" step="1" value="0"><div class="note" id="vsOffV">0 天</div></div>
+        <div class="field"><label>一年下来</label><div class="readout" id="vsOut">—</div></div>
+      </div>
+      <div class="row"><button class="ghost" id="vsSlash">模拟一次罚没（双签）</button><span class="lab-note" id="vsMsg"></span></div>
+      <p class="lab-note">几个已核实的参数（截至 2026 年 8 月）：单个验证者最低仍是 <b>32 ETH</b>；Pectra 升级引入的 EIP-7251 把单验证者的最大有效余额提高到 <b>2048 ETH</b>，奖励可自动复投（仅对切换到 <code>0x02</code> 提款凭证的验证者生效，仍用 <code>0x01</code> 的超出 32 ETH 部分照旧被扫出）；全网质押量约 <b>4230 万 ETH</b>，占供应量约 <b>34.6%</b>（历史新高），活跃验证者约 90.2 万个。质押越多，发行量摊得越薄——基础共识收益已压到约 <b>2.6%–2.7%</b>（三年最低），叠加 MEV 后运营良好的节点全口径大致 <b>3.1%–3.6%</b>。要注意<b>进出都要排队</b>：入场队列 5 月一度积压 359 万 ETH、等 62 天，到 8 月回落到约 226 万 ETH、约 39 天；退出队列几乎清空，但退出生效后还有约 <b>7.8 天的扫描延迟</b>才真正到账——这一步几乎所有教程都会漏掉。</p>
+      <div class="warn"><b>别把质押收益当“利息”。</b>它是用 ETH 计价的，ETH 本身跌 40% 的时候，3.4% 的年化毫无意义。另外，通过第三方质押池参与时，你承担的是那个池子的智能合约风险和运营方风险，而不只是协议风险。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c4" data-part="技术原理">
+  <div class="chap-head"><span class="chap-num">04</span><h3>EVM 与 Rollup：交易在里面怎么被执行</h3></div>
+  <div class="prose">
+    <p class="lead">以太坊虚拟机（EVM）是一台<span class="kw">栈机</span>：没有寄存器，所有运算都在一个栈上做。每一条指令都有明码标价的 gas，执行前先扣，扣完就中止回滚。gas 不是手续费的别名，它是<b>计量单位</b>——手续费 = gas 用量 × gas 单价。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 04</span><span class="lab-title">单步执行一段 EVM 字节码</span></div>
+    <div class="lab-body">
+      <p class="lab-note">这段程序做的事情是：<code>(2 + 3) × 4</code>，然后把结果存进内存。点“下一步”一条条走，右边是栈的实时状态。</p>
+      <div class="vm">
+        <div class="vm-code" id="vmCode"></div>
+        <div>
+          <div class="mk-lbl" style="margin-bottom:.3rem">栈（栈顶在上）</div>
+          <div class="vm-stack" id="vmStack"></div>
+          <div class="row" style="margin-top:.6rem"><button id="vmStep">下一步</button><button class="ghost" id="vmReset">重置</button></div>
+          <div class="field" style="margin-top:.6rem"><label>已消耗 gas</label><div class="readout" id="vmGas">0</div></div>
+        </div>
+      </div>
+      <p class="lab-note">注意 <code>SSTORE</code>（写入永久存储）比 <code>ADD</code>（3 gas）贵三四个数量级。这套 gas 计价表在 BNB Chain 上<b>完全相同</b>——它是 EVM 兼容链，2026 年 4 月的 Mendel 升级后 EVM 版本已跟到 Osaka，另外还加了一条以太坊没有的限制：<b>单笔交易 gas 上限 16,777,216（2<sup>24</sup>）</b>。<b>但“SSTORE = 20,000”是个过度简化，2026 年不能这么记</b>：EIP-2929 之后要分冷热和新旧——把一个零值槽首次写成非零，冷访问是 <b>22,100</b>、热访问才是 20,000；把一个已有非零值改成另一个非零值，只要 <b>2,900–5,000</b>；同一笔交易里重复写同一个槽是 100。读取同理：<code>SLOAD</code> 冷 2,100、热 100。这就是为什么“把数据写上链”那么贵，也是为什么合约开发者会把状态压缩到极限。一笔最简单的 ETH 转账固定是 21,000 gas，那 21,000 里绝大部分就是买这份“被全世界永久保存”的资格。</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h4>Rollup：把计算搬走，把数据留下</h4>
+    <p>主网贵的根源是“每个节点都要重算一遍你的交易”。Rollup 的思路是：交易在 L2 上执行，只把<b>结果和最小必要数据</b>发回主网。主网不再重算，只负责保存数据和裁决争议。</p>
+    <p>两派的区别只在“怎么让主网相信结果是对的”：</p>
+    <ul>
+      <li><b>Optimistic Rollup</b>（Arbitrum、Base、OP）：默认相信，留一个<span class="kw">挑战期</span>，期间任何人都可以提交欺诈证明推翻它。<b>“一律 7 天”这个说法在 2026 年已经不成立</b>：OP Mainnet 标准桥仍是 7 天；Arbitrum One 用 BoLD，outbox 约 6.4 天；Base 自 2026 年 5 月 Azul 升级后改成 TEE + ZK 双证机制，两条路径结论一致时压到 1 天，只有单条时仍走 7 天。还要注意 <b>Base 的 TEE 路径是许可制</b>（注册表由 Base 多签控制），只有 ZK 路径是无许可的——不能笼统说三家都上了无许可欺诈证明。一个现成的脚注：Azul 上线仅 22 小时后（5 月 29 日 15:55 UTC），TEE 路径就因升级相关缺陷停止产出状态提案，向以太坊的结算管道停了 36 小时，期间 Base 自身出块正常、没有资金损失。<b>「许可制的单一组件」意味着它一停，整条快速提款路径就停</b>——这正是为什么它被设计成中间态而不是终局。</li>
+      <li><b>ZK Rollup</b>（zkSync、Starknet、Scroll、Linea）：直接附上一份数学证明，主网验一下就完事。原生提现现在是<b>几十分钟量级</b>：zkSync Era 约 30 分钟、Linea 约 75 分钟、Scroll 约 90 分钟。代价是生成证明本身很贵、很难做。</li>
+    </ul>
+    <p>2024 年的 EIP-4844 给主网加了一种叫 <span class="kw">blob</span> 的临时数据空间，专供 L2 用、约 18 天后自动删除——L2 手续费当时一次性降了九成以上。此后 blob 容量一路加：Pectra 升到 6/9，2025 年 12 月的 Fusaka 升级引入 PeerDAS 和可单独调参的 BPO 分叉，BPO1（2025-12-09）提到目标 10 / 上限 15，<b>BPO2（2026-01-08）提到目标 14 / 上限 21，这也是 Fusaka 计划内的最后一次 BPO</b>——截至 2026 年 8 月没有 BPO3，参数仍是 14/21，且目标位长期没被打满。同期主网自己的区块 gas 上限提到了 <b>6000 万</b>，社区已在讨论 8000 万，Glamsterdam 的中期目标是把它推向约 <b>2 亿</b>。Glamsterdam 本身的专用测试网 Platåberget 已于 2026-08-17 上线、8-20 完成分叉，但<b>主网 Q4 2026 只是目标，核心开发者至今没有定档</b>。</p>
+    <div class="tip"><b>上面这一整节讲的是以太坊。</b>BNB Chain 走的是另一条路线：它不靠 Rollup 扩容，而是<b>直接把主链本身做快做便宜</b>——出块 0.45 秒、最低 gas 价 0.05 gwei、一笔转账不到 0.001 美元。它也有一条 L2 叫 <b>opBNB</b>（Chain ID 204，OP Stack 的 Optimistic Rollup，用 BSC 做数据可用层），但它的定位很不一样：<b>日活跃地址 121 万、日交易 285 万笔，而 DeFi 锁仓只有约 113 万美元、一天手续费收入 64 美元</b>——极高的活动量、极低的金融沉淀，主要跑游戏和社交类应用。<br>顺带一提：BNB Chain 也实现了 EIP-4844 blob（每区块最多 6 个，每个 128KB），但有个差别——<b>blob 的基础费在以太坊是销毁的，在 BSC 不销毁</b>，因为 BSC 有自己的一套销毁机制。</div>
+    <div class="tip"><b>一个已经过时的常识：</b>“以太坊主网太贵”是 2021–2023 年的经验。2026 年的实际情况是，主网一笔普通 ETH 转账<b>常常不到 1 美分</b>（8 月的 gas 价长期在 0.05 gwei 以下），2026 年一季度主网中位手续费约 $0.012，头部 L2 中位约 $0.0015。<b>不要再用三年前的价格直觉做决策</b>——每次转账前看一眼当时的 gas 就好。</div>
+    <div class="warn"><b>但有一件事没变，而且几乎所有教程都不说：<span style="color:inherit">排序器仍然是中心化的</span>。</b>Arbitrum、Base、OP Mainnet、zkSync、Linea、Scroll——截至 2026 年，它们的交易排序权都还掌握在单一实体手里。这意味着运营方理论上可以审查或重排你的交易（虽然多数链留有“强制上链”的逃生通道）。行业普遍预期生产级的排序器去中心化要到 2026 年底到 2027 年。</div>
+    <p>要判断一条 L2 到底有多“去信任”，看 <b>L2BEAT 的 Stage 分级</b>就够了：<b>Stage 0</b> 是完全训练轮，运营方能随意升级；<b>Stage 1</b> 已有无许可的欺诈/有效性证明，但仍有安全委员会可紧急干预；<b>Stage 2</b> 才是真正没有特权角色。Base、Arbitrum One、OP Mainnet、Starknet 目前都停在 <b>Stage 1</b>；zkSync Era、Linea、Scroll、Taiko、Mantle 仍是 <b>Stage 0</b>。截至 2026 年 8 月，标记为 <b>Stage 2 的一共 4 条：Facet、Aztec、Ethscriptions、Honeypot v2</b>——除 Aztec 外基本都是小众或实验性项目。换句话说：<b>TVL 排名和安全分级几乎完全脱钩</b>，你天天在用的那几条大链，一条都不在最高级里。<span class="note">（这些评级会变，用之前请自己去 l2beat.com 复核。）</span></p>
+  </div>
+</section>
+
+<div class="part">
+  <span class="pn">PART II</span><h2>链上应用层</h2>
+  <p class="pd">三章，把 DeFi 里三件最容易亏钱的事情拆成公式：价格从哪来、做市为什么会亏、以及清算线到底画在哪。</p>
+</div>
+
+<section class="chap" id="c5" data-part="链上应用">
+  <div class="chap-head"><span class="chap-num">05</span><h3>AMM：没有对手方，价格从哪来</h3></div>
+  <div class="prose">
+    <p class="lead">传统交易所靠订单簿撮合——有人挂买单，有人挂卖单。链上做不了这个（每改一次报价都要付 gas）。于是有了<span class="kw">自动做市商</span>：价格不由人报，由一个公式算出来。</p>
+    <p>最经典的是<span class="kw">恒定乘积</span>：池子里两种资产的数量相乘，必须始终等于同一个常数。BNB Chain 上最大的 DEX <b>PancakeSwap</b> 的 V2 池用的就是这个公式（当前主力版本 Infinity 与 V3 则是集中流动性）。</p>
+    <div class="fml">x · y = k　　　价格 = y / x</div>
+    <p>你拿 ETH 换 USDC，就是往池子里加 ETH（x 增大）、取走 USDC（y 减小），乘积保持不变。x 越大 y 就得越小，于是<b>你换得越多，单价越差</b>——这就是滑点，它不是手续费，是这条曲线的必然结果。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 05</span><span class="lab-title">在一个真的恒定乘积池里换一笔</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="amX">池中 ETH</label><input type="number" id="amX" value="100" min="1" step="1"></div>
+        <div class="field"><label for="amY">池中 USDC</label><input type="number" id="amY" value="300000" min="1" step="1000"></div>
+        <div class="field"><label for="amFee">手续费（%）</label><input type="number" id="amFee" value="0.25" min="0" max="5" step="0.05"></div>
+      </div>
+      <div class="field"><label for="amIn">你要卖出的 ETH 数量</label><input type="range" id="amIn" min="0.1" max="60" step="0.1" value="1"><div class="note" id="amInV">1 ETH</div></div>
+      <div class="grid3">
+        <div class="field"><label>你实际拿到</label><div class="readout" id="amOut">—</div></div>
+        <div class="field"><label>成交均价 vs 挂牌价</label><div class="readout" id="amPx">—</div></div>
+        <div class="field"><label>滑点</label><div class="readout" id="amSlip">—</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t">恒定乘积曲线 x · y = k</div>
+        <div class="fig-s">蓝点是交易前的池子状态，橙点是交易后。两点之间在曲线上滑得越远，你吃的滑点越大。</div>
+        <div class="chartwrap"><canvas id="amCanvas" height="260"></canvas><div class="ctip" id="tip_amCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>交易前</span><span><i style="background:var(--s2)"></i>交易后</span><span><i style="background:var(--text-3)"></i>恒定乘积曲线</span></div>
+      </div>
+      <p class="lab-note">默认的 0.25% 是 PancakeSwap V2 的费率（对照：Uniswap V2 是 0.3%）。这 0.25% 不是全给做市商的，它被拆成三份：<b>0.17% 给 LP、0.0575% 用于回购销毁 CAKE、0.0225% 进国库</b>。V3 则分 0.01% / 0.05% / 0.25% / 1% 四档。<br>把滑杆拉到 40 ETH 试试——在一个只有 100 ETH 的池子里卖 40 个，你会亲眼看到均价崩掉多少。<b>结论不是“AMM 不好”，而是：成交价取决于你这笔单相对池子有多大。</b>小池子里的大单，是自己把价格打飞的。这也是为什么“某个新币只有几万美元流动性却显示涨了 500 倍”通常毫无意义——那个价格是几百美元的买单推出来的，你根本卖不掉。</p>
+      <div class="warn"><b>三明治攻击就住在这条曲线上。</b>你的交易在广播后、被打包前是公开可见的。机器人看到你要买，抢在你前面先买一笔把价格推高，等你以更差的价格成交后，它立刻卖出获利。防御手段：把滑点容忍度设小（宁可失败也别成交在离谱的价格）、大单拆小、或使用带隐私保护的交易提交通道。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c6" data-part="链上应用">
+  <div class="chap-head"><span class="chap-num">06</span><h3>无常损失：做市不是躺赚</h3></div>
+  <div class="prose">
+    <p class="lead">“把币存进池子赚手续费”听上去像是活期存款。它不是。当两种资产的相对价格变化时，AMM 会自动把涨的那个卖掉、把跌的那个买进——结果是你手里的组合，总是比单纯拿着差。这个差额叫<span class="kw">无常损失</span>。</p>
+    <p>它有一个干净的闭式解。设价格变成了原来的 <code>r</code> 倍：</p>
+    <div class="fml">IL(r) = 2·√r / (1 + r) − 1</div>
+    <p>注意这个式子里<b>没有时间</b>——它跟你存多久无关，只跟“现在的价格比是多少”有关。也正因为如此，“无常”这个译名有点骗人：只要价格没回到起点，损失就是实打实的；一旦你撤出流动性，它就永久兑现了。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 06</span><span class="lab-title">无常损失曲线，以及手续费能不能补回来</span></div>
+    <div class="lab-body">
+      <div class="grid2">
+        <div class="field"><label for="ilR">价格变成原来的几倍</label><input type="range" id="ilR" min="-100" max="100" step="1" value="40"><div class="note" id="ilRV">2.0×</div></div>
+        <div class="field"><label>相对“单纯持币”的差额</label><div class="readout bad" id="ilOut">—</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t">无常损失随价格变化</div>
+        <div class="fig-s">横轴是价格倍数（对数刻度），纵轴是相对单纯持币的损失。涨和跌都会亏，只有回到 1× 才归零。</div>
+        <div class="chartwrap"><canvas id="ilCanvas" height="240"></canvas><div class="ctip" id="tip_ilCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>无常损失</span><span><i style="background:var(--s2)"></i>当前位置</span></div>
+      </div>
+      <div class="scroller"><table class="ledger" style="min-width:22rem"><thead><tr><th>价格变化</th><th>无常损失</th><th>要多少手续费才打平</th></tr></thead><tbody id="ilTable"></tbody></table></div>
+      <p class="lab-note">读法：价格翻倍，你比单纯持币少 5.7%；涨 5 倍，少 25.5%；跌 80%（0.2×），少 25.5%。<b>做市的真实收益 = 手续费 + 挖矿激励 − 无常损失。</b>只看前两项的年化数字（那个总是被印在最大号字体上的 APR）是最常见的亏钱方式。稳定币对稳定币的池子无常损失极小，正是因为 r 一直贴着 1。</p>
+      <div class="warn"><b>集中流动性会把这一切放大。</b>Uniswap v3 之后你可以只在某个价格区间提供流动性，资金效率高很多，但价格一旦走出区间，你的仓位就 100% 变成了表现较差的那一种资产，且不再赚任何手续费。高效率和高风险是同一件事的两面。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c7" data-part="链上应用">
+  <div class="chap-head"><span class="chap-num">07</span><h3>借贷与清算：为什么会“半夜被清算”</h3></div>
+  <div class="prose">
+    <p class="lead">链上借贷没有征信、没有催收，只能靠<span class="kw">超额抵押</span>：想借 100 美元，先押 150 美元的资产。一旦抵押品跌到某条线以下，任何人都可以替你还债、拿走你的抵押品并额外赚一笔<span class="kw">清算罚金</span>——这个过程是自动的、无人情的，也不会给你打电话。</p>
+    <p>核心指标是<span class="kw">健康因子</span>：</p>
+    <div class="fml">健康因子 = (抵押品价值 × 清算阈值) / 借出价值　　　&lt; 1 即可被清算</div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 07</span><span class="lab-title">把自己推到清算线上</span></div>
+    <div class="lab-body">
+      <div class="grid3">
+        <div class="field"><label for="lqColl">抵押 ETH 数量</label><input type="number" id="lqColl" value="10" min="0.1" step="0.1"></div>
+        <div class="field"><label for="lqPx0">建仓时 ETH 价格</label><input type="number" id="lqPx0" value="3000" min="1" step="10"></div>
+        <div class="field"><label for="lqBorrow">借出 USDC</label><input type="number" id="lqBorrow" value="15000" min="0" step="500"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="lqThr">清算阈值（%）</label><input type="range" id="lqThr" min="50" max="90" step="1" value="82"><div class="note" id="lqThrV">82%</div></div>
+        <div class="field"><label for="lqDrop">现在 ETH 跌了（%）</label><input type="range" id="lqDrop" min="0" max="90" step="1" value="0"><div class="note" id="lqDropV">0%</div></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>当前健康因子</label><div class="readout" id="lqHf">—</div></div>
+        <div class="field"><label>清算价</label><div class="readout" id="lqPrice">—</div></div>
+        <div class="field"><label>距离清算还有</label><div class="readout" id="lqRoom">—</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t">健康因子随 ETH 价格变化</div>
+        <div class="fig-s">红线是清算线（健康因子 = 1）。橙点是你现在的位置。</div>
+        <div class="chartwrap"><canvas id="lqCanvas" height="230"></canvas><div class="ctip" id="tip_lqCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>健康因子</span><span><i style="background:var(--danger)"></i>清算线</span><span><i style="background:var(--s2)"></i>当前</span></div>
+      </div>
+      <p class="lab-note" id="lqMsg"></p>
+      <div class="warn"><b>三个新手总是忽略的细节：</b>① 被清算时你不只是失去抵押品，还要付<b>清算罚金</b>——以 BNB Chain 上最大的借贷协议 Venus 为例，清算激励是 <b>110%</b>，意思是清算人替你还 1000 美元的债，可以拿走 1100 美元的抵押品，那 10% 就是从你身上出的；另外它的 <b>Close Factor 是 50%</b>，即单次清算最多偿还你一半的债务（部分清算，不是一次清光）；② 清算依据的是<b>预言机价格</b>，不是你看的那个交易所的价格，短时插针也可能触发；③ 借款利息是持续累积的，<b>健康因子会自己慢慢往下走</b>，哪怕价格一动不动。所谓“半夜被清算”，往往就是利息在你睡觉时把你推过了线。</div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h4>顺带说清楚稳定币的三种机制</h4>
+    <p>它们都叫“稳定币”，但抗压方式完全不同：</p>
+  </div>
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>机制</th><th>怎么维持锚定</th><th>代表</th><th>真正的风险在哪</th></tr></thead>
+    <tbody>
+      <tr><td><b>法币储备</b></td><td>发行方拿着等额的美元和短期国债，承诺 1:1 赎回</td><td>USDC、USDT</td><td>发行方的储备真实性、托管银行、以及监管冻结的能力</td></tr>
+      <tr><td><b>超额抵押</b></td><td>用链上资产超额抵押生成，跌破线就清算</td><td>DAI 类</td><td>抵押品同时暴跌时的连环清算；抵押品里若含中心化资产则风险传导</td></tr>
+      <tr><td><b>算法</b></td><td>靠套利机制和另一种代币的增发/销毁来维持</td><td>UST（已崩溃）</td><td><b>反身性死亡螺旋</b>——信心一失，机制本身加速崩溃</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <div class="warn"><b>算法稳定币不是“还没做好”，是机制本身有结构性缺陷。</b>2022 年 UST 在几天内从 180 亿美元市值归零，是链上历史上最大的一次财富蒸发之一。此后监管明确表态：阿布扎比 ADGM 的虚拟资产框架<b>明文禁止算法稳定币</b>，阿联酋央行的支付代币条例同样禁止。看到“算法稳定”“无需抵押的稳定币”这类字眼，直接绕开。</div>
+  </div>
+</section>
+
+<div class="part">
+  <span class="pn">PART III</span><h2>安全攻防层</h2>
+  <p class="pd">三章。这是全书最该逐字读完的部分——2026 年上半年链上被盗的钱里，约四分之三不是被合约漏洞拿走的，是被“人签了自己没看懂的东西”拿走的。</p>
+</div>
+
+<section class="chap" id="c8" data-part="安全攻防">
+  <div class="chap-head"><span class="chap-num">08</span><h3>授权三兄弟：approve / permit / Permit2</h3></div>
+  <div class="prose">
+    <p class="lead">ERC-20 代币有一个从 2015 年就埋下的设计：合约不能主动从你钱包里拿钱，得你先<span class="kw">授权</span>一个额度。于是每次用 DEX，你都要先签一次“允许它动我的 USDC”。问题在于，授权的额度和期限，绝大多数人从没看过。</p>
+  </div>
+
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th></th><th>approve</th><th>permit（EIP-2612）</th><th>Permit2</th></tr></thead>
+    <tbody>
+      <tr><td><b>形式</b></td><td>一笔<b>链上交易</b>，要付 gas</td><td>一个<b>链下签名</b>，不付 gas</td><td>一次链上授权给 Permit2，之后全是链下签名</td></tr>
+      <tr><td><b>额度</b></td><td>常见默认是<b>无限</b></td><td>签名里指定</td><td>签名里指定，且分“持续额度”和“一次性转账”两种</td></tr>
+      <tr><td><b>过期</b></td><td><b>永不过期</b>，除非你主动撤销</td><td>有 deadline</td><td><b>强制带过期时间</b>，到点自动失效</td></tr>
+      <tr><td><b>适用范围</b></td><td>所有 ERC-20</td><td>只有实现了 permit 的代币</td><td><b>任意 ERC-20</b>，代币本身不用改</td></tr>
+      <tr><td><b>危险点</b></td><td>沉睡的无限额度，几年后仍可被调用</td><td>签名钓鱼——你以为在“登录”，其实在授权</td><td>同样怕签名钓鱼，但爆炸半径被 deadline 限住</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="prose" style="margin-top:1.1rem">
+    <p>Permit2 现在已经是主流 DEX（Uniswap、1inch、CoW Swap、0x，<b>以及 BNB Chain 上的 PancakeSwap</b>）的默认机制——它的合约在以太坊、BSC、Arbitrum、Base、opBNB 等链上<b>用的是同一个地址</b>，机构托管方也已把它接进策略引擎。它是<b>实质性的进步</b>：强制过期这一条，直接干掉了“无限额度长期沉睡”这个历史最大坑。但它没有、也不可能解决签名钓鱼——你在假网站上签出的 permit 一样有效。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 08</span><span class="lab-title">给你的授权算个爆炸半径</span></div>
+    <div class="lab-body">
+      <div class="grid2">
+        <div class="field"><label for="apType">授权类型</label>
+          <select id="apType">
+            <option value="inf">approve 无限额度（多数网站的默认）</option>
+            <option value="exact">approve 精确额度</option>
+            <option value="p2">Permit2 带过期时间的额度</option>
+          </select>
+        </div>
+        <div class="field"><label for="apBal">你这个代币的余额</label><input type="number" id="apBal" value="5000" min="0" step="100"></div>
+        <div class="field"><label for="apNeed">这次交易实际要用</label><input type="number" id="apNeed" value="200" min="0" step="10"></div>
+        <div class="field"><label for="apFuture">未来一年你还会转入</label><input type="number" id="apFuture" value="20000" min="0" step="1000"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>这个授权最坏能被卷走</label><div class="readout" id="apOut">—</div></div>
+        <div class="field"><label>暴露窗口</label><div class="readout" id="apWin">—</div></div>
+      </div>
+      <p class="lab-note" id="apMsg"></p>
+      <div class="good"><b>可以马上做的三件事：</b>① 去 <b>revoke.cash</b>（BSC 专页：revoke.cash/token-approval-checker/bnb-chain）或 <b>BscScan 的 Token Approvals</b> 页面，把不再用的授权全部撤掉——尤其是那些几年前点过一次的网站；② 以后授权时手动把额度改成本次所需，别用默认的无限；③ 把“大额长期持有”和“到处连钱包”彻底分成两个地址，前者永远不连任何 dapp。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c9" data-part="安全攻防">
+  <div class="chap-head"><span class="chap-num">09</span><h3>读懂签名弹窗：EIP-712 逐字段解剖</h3></div>
+  <div class="prose">
+    <p class="lead">早年的签名弹窗就是一坨十六进制，谁也看不懂，于是所有人养成了“反正看不懂，签就完了”的习惯。<span class="kw">EIP-712</span> 把签名内容变成了结构化、人类可读的字段——但前提是<b>你真的去读</b>。</p>
+    <p>下面并排放两个 Permit 签名请求。它们长得几乎一模一样，其中一个会让你倾家荡产。点每一行看解释。</p>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 09</span><span class="lab-title">这两个签名，哪个是陷阱</span></div>
+    <div class="lab-body">
+      <div class="row"><button class="ghost on" id="sigA">签名 A</button><button class="ghost" id="sigB">签名 B</button><span class="lab-note" id="sigTag"></span></div>
+      <div class="sig" id="sigBox"></div>
+      <div class="sig-why" id="sigWhy">点任意一行，这里解释这个字段是什么、以及怎么判断它有没有问题。</div>
+      <div class="row"><button id="sigJudge">我判断完了，看答案</button><span class="lab-note" id="sigAns"></span></div>
+      <p class="lab-note">四条通用的判读规则：<b>①</b> 看 <code>spender</code> / <code>to</code> 是不是你正在用的那个协议的合约地址（拿去区块浏览器搜一下，正规协议都有标签和验证过的源码）；<b>②</b> 看 <code>value</code> 是不是本次所需，出现 <code>115792089…</code> 这种天文数字就是无限额度；<b>③</b> 看 <code>deadline</code>，正常的是几分钟到几小时，几十年后的一律拒绝；<b>④</b> 看 <code>verifyingContract</code> 和当前域名对不对得上——钓鱼站最常在这里露馅。</p>
+    </div>
+  </div>
+</section>
+
+<section class="chap" id="c10" data-part="安全攻防">
+  <div class="chap-head"><span class="chap-num">10</span><h3>真实案例：钱到底是怎么没的</h3></div>
+  <div class="prose">
+    <p class="lead">下面这几起横跨多条链，机制是通用的。<b>先给个 BNB Chain 自己的坐标</b>：2025 年 BSC 上全年损失约 6100 万美元、120 起，占全球 Web3 总损失约 2.2%，连续第三年下降；其中<b>接近一半来自钓鱼、社工和私钥泄露这类「人为层面」</b>——最大的单笔（Venus 用户被钓鱼，2700 万美元）里合约一行代码都没错。<br>2026 年上半年全球范围内，链上安全事件共 207 起、损失约 9.72 亿美元（Immunefi 口径；Blockaid 统计为 212 起、超 10 亿，CertiK 到 7 月中旬约 13 亿——<b>各家口径不一，引用时要注明</b>）。有意思的是结构：合约漏洞占了 125 起，却只吃掉一小部分金额；<b>私钥、助记词、签名基础设施这类“运营层”问题只占约 15% 的事件数，却占了 76% 的被盗金额</b>。翻译过来就是——大钱不是被代码偷走的，是被流程和人偷走的。</p>
+  </div>
+
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>案例</th><th>时间 / 规模</th><th>怎么得手的</th><th>教训</th></tr></thead>
+    <tbody>
+      <tr><td><b>Bybit 冷钱包</b></td><td>2025-02<br>约 14.6 亿美元</td><td>攻击者拿下了多签前端 Safe{Wallet} 的一台开发者机器，篡改了展示给签名者看的界面。签名者在“看起来完全正常”的页面上，签下的实际是升级合约逻辑的交易。</td><td>私钥没泄漏、合约没漏洞、多签流程也正常。崩溃点是<b>你看到的 ≠ 你签的</b>。硬件钱包上逐字段核对，不是形式主义。</td></tr>
+      <tr><td><b>npm 供应链投毒</b></td><td>2025-09</td><td>chalk、debug 等 18 个周下载量数十亿的基础包被植入浏览器内的 crypto-clipper，实时替换页面上的收款地址。你没装这些包也可能通过依赖链中招。<b>反差在于：波及面这么大，攻击者实际只得手几百美元。</b></td><td>它的教学价值不在损失金额，而在暴露面——一次上游投毒就能同时污染成千上万个前端。钓鱼不一定发生在假网站上，<b>真网站也可能被换掉了一行代码</b>。转账前在钱包里核对地址，而不是在网页上。</td></tr>
+      <tr><td><b>EIP-7702 委托钓鱼</b></td><td>2025 至今<br>2.6 万+ 受害地址</td><td>诱导你签一笔 <code>0x04</code> 类型交易，把普通地址的执行权“委托”给攻击者的清扫合约。此后这个地址收到的任何资金都会被自动扫走。占比要带时间戳看：Wintermute 在 2025 年 5–6 月的早期快照里超过 <b>97%</b> 的委托指向同一份 sweeper；到 2026 年，USENIX Security 的同行评议研究给出的口径是七条链上 366 万笔授权中约 <b>63%</b> 指向恶意合约。</td><td>它<b>持久生效</b>，而且在 revoke.cash 这类常规工具里只能看见、不能撤销——必须回到钱包内部逐链关闭智能账户委托。</td></tr>
+      <tr><td><b>地址投毒</b></td><td>2025-12 单笔<br>约 5000 万美元</td><td>受害人先向正确地址做了一笔小额试转，攻击者随即生成一个<b>首尾字符与目标地址相同</b>的仿冒地址，转一笔 dust 挤进交易历史。（各家报道只写“首尾字符相同”，未给出确切位数。）你下次从历史记录里复制地址，钱直接进对方口袋。</td><td>永远不要从交易历史里复制地址。用钱包通讯录，并且<b>核对中间段</b>，不只是头尾。</td></tr>
+      <tr><td><b>Coldcard 固件熵缺陷</b></td><td>2026-07 起<br>1,816 BTC<br>约 1.16 亿美元</td><td>2021 年 3 月发布的 4.0.1 版本因一处构建配置错误，改用软件伪随机数而非硬件熵来生成种子，把密钥强度从设计的 128 位降到最低约 40 位——攻击者<b>无需接触设备</b>即可暴力破解。自 2026-07-30 起分四波盗走，涉及 5,200 多个地址。</td><td><b>受害者做对了所有事</b>：用了硬件钱包、助记词离线手抄、从不乱签名，却败在厂商五年前的一行构建配置上。这把“运营层才是主要失血口”推到了极致——也说明<b>硬件钱包要及时更新固件、并关注厂商的安全公告</b>。</td></tr>
+      <tr><td><b>Drift / KelpDAO</b></td><td>2026-04<br>合计约 5.77 亿美元</td><td>Drift（4-01，2.85 亿）是攻击者利用 Solana 的 durable nonce 特性无限延长交易有效期，提前数周骗到多签签名者的预授权；KelpDAO（4-18，2.92 亿）是先攻陷内部节点、再用 DDoS 逼迫跨链桥验证器故障转移到那两个被污染的节点。两起合计占 2026 上半年总损失约 59%，事件数占比只有 3%。</td><td><b>两起都不是“私钥被偷”</b>——是签名流程和节点配置被设计性地绕过。审计通过 ≠ 协议安全。</td></tr>
+      <tr><td><b>BounceBit Chain</b></td><td>2026-08-20<br>2.865 亿 BB<br>约 300 万美元</td><td>这条链基于 Evmos 栈，其中一处缺陷允许合约调用方<b>把另一个账户指定为资金来源，而链本身不校验该账户是否授权过</b>。攻击开始约 40 分钟后链停止出块。官方确认：没有私钥泄露、没有签名伪造、没有任何钱包或交易所账户被攻破。</td><td>结局是整条 L1 永久关停，BB 按攻击前快照改以 BEP-20 形式在 BNB Chain 重新发行。教训在「层级」：<b>授权校验如果在链的执行层就错了，合约写得再对也没用</b>——第三课第 09 章讲访问控制时，要把这一层也算进去。</td></tr>
+      <tr><td><b>BNB Chain 教程钱包</b></td><td>2025-02 创建<br>2026-07 被用<br>获利约 63 万美元</td><td>一位前员工记住了 2025 年 2 月一段「如何在 Four.Meme 发币」官方教程视频里用的钱包助记词，离职后用这个钱包发了一枚 memecoin。关联的四个钱包先以约 1 万美元买下近 80% 供应，再卖出约 63.8 万美元。BNB Chain 于 2026 年 8 月 1 日宣布追究法律责任。</td><td>没有任何“攻击”——只有一段<b>五年内都没被轮换的助记词</b>。演示、教程、测试用过的钱包等于已经公开，用完即弃；反过来，凡是“官方钱包发的币”这种说法，都得先问一句：那把钥匙现在在谁手里。</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 10</span><span class="lab-title">地址投毒识别演练</span></div>
+    <div class="lab-body">
+      <p class="lab-note">上面是你要转账的<b>正确地址</b>。下面两个里有一个是它，另一个是投毒地址。<b>10 秒内</b>选出正确的那个——这就是你实际转账时的心理状态。</p>
+      <div class="field"><label>正确地址（你的通讯录里存的）</label><div class="hexout" id="poTarget">—</div></div>
+      <div class="addr-pair" id="poBox"></div>
+      <div class="row"><span class="readout" id="poScore" style="font-size:1.05rem">0 / 0</span><button class="ghost" id="poNext">下一题</button><span class="lab-note" id="poMsg"></span></div>
+      <p class="lab-note">做几轮就会发现：<b>只看头尾几乎必错。</b>攻击者专门挑你会瞟到的那几位来碰撞。唯一可靠的办法是用通讯录/白名单，或者逐字符核对——而这正是人类最不愿意做的事，所以这个攻击才一直有效。</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <div class="good"><b>把这一章压缩成一张操作清单：</b><br>① 大额资产放在一个<b>从不连接任何 dapp</b> 的地址，最好在硬件钱包上；<br>② 日常地址定期去 revoke.cash 清一遍授权；<br>③ 硬件钱包上<b>逐字段核对</b>，屏幕上显示什么就是什么，电脑上显示的不算数；<br>④ 收款地址一律走通讯录，绝不从交易历史复制；<br>⑤ 装了 MetaMask/Rabby 就把交易模拟和风险提示打开，它会在你签之前告诉你“这笔会让你少掉什么”；<br>⑥ 任何“领空投”“解锁资产”“账户异常需验证”的入口，一律当成钓鱼处理，哪怕它出现在你信任的群里。</div>
+  </div>
+</section>
+
+<div class="part">
+  <span class="pn">PART IV</span><h2>实操跟做层</h2>
+  <p class="pd">一章。把前面十章全部变成肌肉记忆，全程 0 成本，用的是测试网——上面的币是免费领的，没有任何价值，亏光了也不心疼。</p>
+</div>
+
+<section class="chap" id="c11" data-part="实操跟做">
+  <div class="chap-head"><span class="chap-num">11</span><h3>测试网全流程：跟着做一遍</h3></div>
+  <div class="prose">
+    <p class="lead">这是整份教材里最该真的动手的一章。下面每一步都给了可验证的检查点——做完能自己确认对错，不用问任何人。进度会存在这台设备的浏览器里。</p>
+    <div class="tip"><b>先决定在哪条链上练。</b>本课以 <b>BNB Chain 测试网</b>为主：Chain ID <code>97</code>，代币叫 <b>tBNB</b>，官方 RPC <code>https://bsc-testnet-dataseed.bnbchain.org</code>。好处是出块 0.45 秒、几乎不用等，而且和主网用的是同一套工具（BscScan、PancakeSwap 都有测试网版本）。<br><b>如果你想练以太坊那一侧</b>，用 <b>Sepolia</b>（Chain ID <code>11155111</code>）。两个注意点：<b>Holesky 已经在 2025 年 9 月停用</b>，网上很多老教程还在教它，跟着做只会白折腾；<b>Sepolia 自己的退役也已排上日程</b>（第三方资料给的目标是 2026 年 9 月底，官方尚未确认），而继任测试网截至 2026 年 8 月仍未定名、未上线、没有 Chain ID。只有要跑验证者、测质押时才用 <b>Hoodi</b>（Chain ID <code>560048</code>）。顺带澄清一个易混点：8 月上线的 Platåberget <b>不是</b> Sepolia 的继任者，它是 Glamsterdam 升级专用的短期测试网。</div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 11</span><span class="lab-title">十一步跟做清单</span></div>
+    <div class="lab-body">
+      <div class="ck" id="ckBox"></div>
+      <div class="row" style="border-top:1px solid var(--border-light);padding-top:.8rem">
+        <span class="readout" id="ckScore" style="font-size:1.05rem">0 / 11</span>
+        <button class="ghost" id="ckReset">全部重置</button>
+        <span class="lab-note">进度只保存在这台设备的浏览器里，不会上传。</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h4>水龙头：为什么领个测试币这么费劲</h4>
+    <p>因为要防女巫（同一个人开几千个号把币薅光）。2026 年主流水龙头的门槛基本是这四选一：<b>需要主网有一点余额</b>、<b>需要账号登录</b>、<b>需要浏览器挖矿</b>、或 <b>需要社交验证</b>。纯匿名无门槛的领取基本已经绝迹。<br><b>顺便一个真实的坑：</b>chaindrop.org 这类老牌聚合目录已经把水龙头列表整个下架了，原因是里面大量链接指向早已停用的 Goerli / Mumbai。<b>过期的水龙头链接是钓鱼重灾区</b>——假水龙头不会给你币，只会让你签一个授权。找水龙头请回到各网络的官方文档。</p>
+  </div>
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>水龙头</th><th>网络</th><th>大致额度</th><th>门槛</th></tr></thead>
+    <tbody>
+      <tr><td><b>BNB Chain 官方水龙头</b><br><span class="note">bnbchain.org/en/testnet-faucet</span></td><td><b>BSC 测试网</b></td><td><b>0.3 tBNB / 24 小时</b></td><td><b>需要主网地址持有 ≥ 0.002 BNB</b>；同时可领测试版 BTC / ETH / USDT / USDC 等 BEP-20</td></tr>
+      <tr><td>QuickNode / Chainstack</td><td>BSC 测试网</td><td>视站点而定</td><td>需账号，作为官方水龙头的备用</td></tr>
+      <tr><td>Google Cloud Web3 Faucet</td><td>Sepolia / Hoodi</td><td>随储备浮动</td><td>Google 账号登录，<b>不需要主网余额</b></td></tr>
+      <tr><td>Alchemy Faucet</td><td>Sepolia 及多条 L2</td><td>约 0.1 ETH</td><td>免费账号，<b>不需要主网余额</b></td></tr>
+      <tr><td>GetBlock Faucet</td><td>Sepolia</td><td>约 0.1 ETH / 24h</td><td>免费注册</td></tr>
+      <tr><td>QuickNode Faucet</td><td>Sepolia / L2</td><td>约 0.05 ETH / 12h</td><td><b>需要主网有 ≥0.001 ETH</b></td></tr>
+      <tr><td>Chainlink Faucet</td><td>Sepolia / Arbitrum Sepolia</td><td>每日 ETH + 测试 LINK</td><td>需账号</td></tr>
+      <tr><td>pk910 PoW Faucet</td><td>Hoodi 等</td><td>按算力</td><td>浏览器挖矿，无需余额</td></tr>
+      <tr><td>Coinbase Developer Platform</td><td>Base Sepolia / Ethereum Sepolia / Solana Devnet</td><td><b>每次 0.0001 ETH，每天最多 1000 次</b>（日累计约 0.1 ETH）</td><td>需账号；另提供测试 USDC / EURC / cbBTC</td></tr>
+      <tr><td>chaindrop.org</td><td>9 条以太坊及 L2 测试网</td><td>—</td><td><b>已不再是水龙头目录</b>——旧列表因大量指向停用的 Goerli / Mumbai 被整体下架，现在只做测试网生命周期状态追踪，水龙头入口回到各官方文档</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="prose" style="margin-top:1.2rem">
+    <h4>L2 测试网参数（照抄进钱包即可）</h4>
+  </div>
+  <div class="scroller">
+  <table class="ledger">
+    <thead><tr><th>网络</th><th>Chain ID</th><th>RPC</th><th>官方桥</th></tr></thead>
+    <tbody>
+      <tr><td><b>Sepolia</b>（L1 测试网）</td><td class="m">11155111</td><td class="m">各家 RPC 服务商均提供</td><td>—</td></tr>
+      <tr><td><b>Arbitrum Sepolia</b></td><td class="m">421614</td><td class="m">https://sepolia-rollup.arbitrum.io/rpc</td><td class="m">bridge.arbitrum.io</td></tr>
+      <tr><td><b>Base Sepolia</b></td><td class="m">84532</td><td class="m">https://sepolia.base.org</td><td class="m">bridge.base.org</td></tr>
+      <tr><td><b>OP Sepolia</b></td><td class="m">11155420</td><td class="m">https://sepolia.optimism.io</td><td class="m">app.optimism.io/bridge</td></tr>
+      <tr><td><b>Hoodi</b>（以太坊质押测试专用）</td><td class="m">560048</td><td class="m">见 eth-clients/hoodi 仓库</td><td>—</td></tr>
+      <tr><td><b>BSC 测试网</b></td><td class="m">97</td><td class="m">https://bsc-testnet-dataseed.bnbchain.org</td><td>—</td></tr>
+      <tr><td><b>opBNB 测试网</b></td><td class="m">5611</td><td class="m">见 BNB Chain 官方文档</td><td class="m">opbnb-bridge.bnbchain.org</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="prose" style="margin-top:1.2rem">
+    <div class="warn"><b>最后一件必须知道的事。</b>如果你在钱包里开过“智能账户 / Smart Contract Account”（EIP-7702 委托），<b>revoke.cash 这类工具只能显示它，撤销不了</b>——必须回到钱包内部，逐条链地关闭。这是 2025–2026 年新出现的、最容易被漏掉的一个残留授权。做完练习后顺手检查一遍。</div>
+  </div>
+</section>
+
+<div class="part">
+  <span class="pn">PART V</span><h2>2026 专题层</h2>
+  <p class="pd">四章。前面十一章讲的是「它凭什么成立」，这四章讲的是 2025–2026 年真正改变了格局的四件事：桥被偷的方式变了、普通地址能挂代码了、Rollup 的数据有了自己的费率市场、以及「不用相信任何人」终于有了工程上的实现。每章都配一个实验，想再往下挖的地方做成了「深入」弹窗——读不读都不影响做实验。</p>
+</div>
+
+<section class="chap" id="c12" data-part="2026 专题">
+  <div class="chap-head"><span class="chap-num">12</span><h3>跨链桥：谁在替你作证，谁就能偷你</h3></div>
+  <div class="prose">
+    <p class="lead">跨链桥要解决的只有一个问题：<b>让 B 链相信「A 链上刚刚锁了 100 个币」这件事是真的</b>。链和链之间互相看不见，所以总得有「谁」来作证。这个「谁」是什么，决定了桥能被谁偷、偷一次要花多少钱。</p>
+    <p>第 10 章的案例表里，KelpDAO 与 BounceBit 两起事故看起来八竿子打不着，放到「作证者是谁」这个框架下就是同一类问题的两端。按作证者分，桥只有四种：</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>作证者</th><th>B 链相信的是</th><th>谁能偷</th><th>被偷过的例子</th></tr></thead>
+    <tbody>
+      <tr><td><b>外部多签 / MPC</b></td><td>n 把钥匙里有 k 把签了名</td><td>拿到 k 把钥匙的人。钥匙在哪台机器上、谁能碰到，就是全部安全边界</td><td>Ronin（2022，5-of-9，9 把钥匙里 4 把在同一家公司手里，加一把被社工拿到）</td></tr>
+      <tr><td><b>桥自己的验证者集</b></td><td>一组有质押的验证者达成了阈值</td><td>收买或攻陷超过阈值的验证者；质押会被罚没，所以攻击成本 ≈ 质押 + 收买溢价</td><td>KelpDAO（2026-04，先污染内部节点，再用 DDoS 逼迫故障转移到被污染的节点）</td></tr>
+      <tr><td><b>轻客户端 / 证明验证</b></td><td>B 链上跑着一段代码，自己验证 A 链的区块头和默克尔证明</td><td>能伪造 A 链共识的人——或者<b>验证代码本身有 bug</b>，那攻击成本就是零</td><td>BSC Token Hub（2022-10，IAVL 证明验证的一处缺陷，凭空铸出 200 万 BNB）</td></tr>
+      <tr><td><b>乐观桥</b></td><td>一段挑战期内没有人举证说它是假的</td><td>能让<b>所有</b>诚实观察者在挑战期内同时沉默的人——这是活性问题，不是密钥问题</td><td>尚无公开的成功案例；风险模型是 DoS 而不是偷钥匙</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <p>所以「这座桥审计过吗」是个次要问题。先问的应该是：<b>作证者是谁、有几个、阈值多少、他们的钥匙或节点放在哪</b>。下面的实验把这四种模型的攻击成本都变成可以拨的数字。</p>
+    <div class="deep-row">
+      <button type="button" class="deep" data-deep="d-bridge-cases">三起大案分别打在哪一层</button>
+      <button type="button" class="deep" data-deep="d-bridge-rollup">为什么 Rollup 官方桥不在这张表里</button>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 12</span><span class="lab-title">偷光这座桥要花多少钱</span></div>
+    <div class="lab-body">
+      <p class="lab-note">选一种作证模型，拨它的参数，看「攻击成本」和「桥里锁着的钱」哪个大。<b>安全边际 &lt; 1 的桥，理论上偷它是赚钱的。</b>这里的成本是下限估计——真实攻击者通常比模型里更便宜地得手（社工、供应链、代码缺陷）。</p>
+      <div class="grid3">
+        <div class="field"><label for="brModel">作证模型</label><select id="brModel">
+          <option value="msig">外部多签 / MPC</option>
+          <option value="pos">桥自己的验证者集（有质押）</option>
+          <option value="lc">轻客户端 / 证明验证</option>
+          <option value="opt">乐观桥（挑战期）</option>
+        </select></div>
+        <div class="field"><label for="brTvl">桥内锁仓（百万美元）</label><input type="number" id="brTvl" value="300" min="1" step="10"></div>
+        <div class="field" id="brFBribe"><label for="brBribe">收买 / 攻陷一个签名者的代价（万美元）</label><input type="number" id="brBribe" value="200" min="1" step="10"></div>
+      </div>
+      <div class="grid3">
+        <div class="field" id="brFN"><label for="brN">签名者总数 n</label><input type="range" id="brN" min="1" max="50" step="1" value="9"><div class="lab-note" id="brNV">9</div></div>
+        <div class="field" id="brFK"><label for="brK">阈值 k</label><input type="range" id="brK" min="1" max="50" step="1" value="5"><div class="lab-note" id="brKV">5</div></div>
+        <div class="field" id="brFStake" hidden><label for="brStake">每个验证者的质押（万美元）</label><input type="number" id="brStake" value="500" min="0" step="50"></div>
+        <div class="field" id="brFSrc" hidden><label for="brSrc">来源链总质押（亿美元）</label><input type="number" id="brSrc" value="150" min="1" step="10"></div>
+        <div class="field" id="brFBug" hidden><label for="brBug">验证代码存在可利用缺陷</label><select id="brBug"><option value="0">否</option><option value="1">是（攻击成本≈0）</option></select></div>
+        <div class="field" id="brFW" hidden><label for="brW">诚实观察者数 m</label><input type="range" id="brW" min="1" max="20" step="1" value="3"><div class="lab-note" id="brWV">3</div></div>
+        <div class="field" id="brFP" hidden><label for="brP">单个观察者在挑战期内失效的概率（%）</label><input type="range" id="brP" min="1" max="90" step="1" value="30"><div class="lab-note" id="brPV">30%</div></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>攻击成本（下限）</label><div class="readout" id="brCost">—</div></div>
+        <div class="field"><label>安全边际 = 成本 ÷ 锁仓</label><div class="readout" id="brMargin">—</div></div>
+        <div class="field"><label>判定</label><div class="readout" id="brVerdict">—</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t" id="brFigT">攻击成本随阈值 k 变化</div>
+        <div class="fig-s">红色虚线是桥内锁仓。曲线在红线以下的区间，偷桥是正期望的。</div>
+        <div class="chartwrap"><canvas id="brCanvas" height="220"></canvas><div class="ctip" id="tip_brCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>攻击成本</span><span><i style="background:var(--danger)"></i>锁仓</span><span><i style="background:var(--s2)"></i>当前参数</span></div>
+      </div>
+      <p class="lab-note" id="brMsg"></p>
+      <div class="tip"><b>为什么多签桥加签名者不一定更安全：</b>n 从 9 加到 20 但 k 还是 5，攻击成本一分没变，只是多了 11 个可以被钓鱼的目标。真正起作用的是 k，以及<b>这 k 把钥匙是不是真的在 k 个互不相干的人手里</b>。Ronin 的 5-of-9 里有 4 把在同一家公司——名义阈值 5，实际阈值 1。</div>
+    </div>
+  </div>
+</section>
+
+<template id="d-bridge-cases" data-title="三起大案分别打在哪一层">
+  <p>把「作证者」这个框架套到案例上，会发现损失最大的那几起，打的都不是「桥合约的业务逻辑」。</p>
+  <div class="scroller"><table class="t">
+    <thead><tr><th>案例</th><th>作证模型</th><th>被打穿的那一层</th><th>教训</th></tr></thead>
+    <tbody>
+      <tr><td><b>Ronin</b><br>2022-03，约 6.25 亿美元</td><td>外部多签 5-of-9</td><td>密钥保管。4 把钥匙由 Sky Mavis 自己持有，第 5 把是此前为缓解拥堵临时授权给它的 Axie DAO 钥匙，到期后<b>没有撤销</b>。攻击者通过社工拿下 Sky Mavis 的基础设施，一次拿到 5 把</td><td>名义阈值与实际阈值是两回事；临时授权必须有到期撤销</td></tr>
+      <tr><td><b>BSC Token Hub</b><br>2022-10，约 200 万 BNB（当时约 5.7 亿美元）</td><td>轻客户端 / 证明验证</td><td>验证代码。BSC 一侧验证 BNB Beacon Chain IAVL 默克尔证明的实现有缺陷，攻击者构造了一份「看上去有效」的证明，让桥凭空铸币。链随后紧急暂停，并在后续升级中修复</td><td>轻客户端模型的安全性等于<b>验证代码的正确性</b>，一行 bug 就把攻击成本压到零</td></tr>
+      <tr><td><b>KelpDAO</b><br>2026-04，约 2.92 亿美元</td><td>桥自己的验证者集</td><td>节点运维。攻击者先攻陷内部节点，再用 DDoS 逼迫跨链验证器故障转移到那两个被污染的节点——<b>阈值没被收买，是被「故障转移」绕过了</b></td><td>验证者集的安全边界包括它的运维流程，不只是质押金额</td></tr>
+      <tr><td><b>BounceBit Chain</b><br>2026-08，约 300 万美元</td><td>（不是桥，是 L1 执行层）</td><td>授权校验。链允许合约调用方指定别的账户当资金来源而不校验授权。列在这里是对照：<b>同样是「谁有资格替你动钱」的问题</b>，只是发生在链自己的执行层</td><td>审计的对象要包括合约脚下那层</td></tr>
+    </tbody>
+  </table></div>
+  <p>四起事故，四个不同的层：密钥保管、验证代码、节点运维、执行层。没有一起是「桥合约的 transfer 函数写错了」。这也是为什么实验 12 里的成本是下限——模型假设攻击者走正门，真实攻击者从来不走正门。</p>
+  <p class="src">出处：Ronin 与 BSC Token Hub 的经过以各自官方事后报告为准；KelpDAO 与 BounceBit 见本页第 10 章表格中的引用。金额按事发时市价折算，不同来源有出入。</p>
+</template>
+
+<template id="d-bridge-rollup" data-title="为什么 Rollup 官方桥不在这张表里">
+  <p>Arbitrum、Base、OP 的「官方桥」不需要任何外部作证者，因为 <b>L2 的状态本身就是在 L1 上被验证的</b>——这正是第 04 章讲的 Rollup 定义。提款的本质不是「有人告诉 L1 你在 L2 上烧了币」，而是 L1 自己验证了一份包含你那笔提款的状态根。</p>
+  <p>所以官方桥的安全性退化成两个问题：</p>
+  <ul>
+    <li><b>状态根怎么被 L1 接受</b>：乐观 Rollup 靠挑战期（这就是 7 天 / 6.4 天 / 1 天那些数字的来源），ZK Rollup 靠有效性证明；</li>
+    <li><b>谁能提交或推翻状态根</b>：这就是 L2BEAT 的 Stage 分级在量的东西。Base 的 Azul 升级后 TEE 路径是许可制、ZK 路径无许可，意味着「谁能提交」这个问题在同一座桥上有两个答案。</li>
+  </ul>
+  <p>反过来，<b>第三方桥</b>（包括很多「跨链聚合器」背后的那层）仍然是上面表格里的某一种。一个常见误区是把「我用的是 Base 的桥」和「我用的是某个连接 Base 的第三方桥」混为一谈——两者的作证者完全不同。</p>
+  <p class="src">挑战期数字见第 04 章；Stage 分级的口径见 l2beat.com，本页不替它背书。</p>
+</template>
+
+<section class="chap" id="c13" data-part="2026 专题">
+  <div class="chap-head"><span class="chap-num">13</span><h3>EIP-7702：普通地址也能挂代码之后</h3></div>
+  <div class="prose">
+    <p class="lead">2025 年 5 月以太坊 Pectra 升级后，一个普通地址可以签一份「授权」，让自己<b>临时拥有一份合约代码</b>——钱包能批量操作、能让别人代付 gas、能做社交恢复。这是账户抽象里最务实的一步，也是第 10 章案例表里那 2.6 万+ 受害地址的来源。BNB Chain 在同期的升级里也支持了它。</p>
+    <p>机制本身只有三句话：</p>
+    <ol>
+      <li>你签的不是交易，是一个<b>授权元组</b>：<code>[chain_id, address, nonce, y_parity, r, s]</code>。它可以离线签、不花 gas，然后由<b>任何人</b>放进一笔 <code>0x04</code> 类型的交易里提交。</li>
+      <li>生效后，你的地址上会写入 23 字节的代码 <code>0xef0100 ‖ address</code>——意思是「执行时去跑那个地址的代码」。此后<b>任何人调用你的地址</b>，跑的都是那份代码。</li>
+      <li>它<b>持久生效</b>，不随交易结束而消失。要撤销，只能再签一份指向零地址的授权。</li>
+    </ol>
+    <p>把第 1 句和第 2 句连起来读，就能看见钓鱼的形状：<b>「签个名验证一下钱包」→ 其实签的是授权元组 → 攻击者替你提交 → 你的地址变成了攻击者合约的壳</b>。此后转进来的每一笔钱，都会被那份代码自动转走。它不需要你再签任何东西。</p>
+    <div class="deep-row">
+      <button type="button" class="deep" data-deep="d-7702-compare">7702、4337、多签：三种「智能账户」差在哪</button>
+      <button type="button" class="deep" data-deep="d-7702-revoke">为什么 revoke.cash 撤不掉它</button>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 13</span><span class="lab-title">一份授权元组，之后每笔入账去了哪</span></div>
+    <div class="lab-body">
+      <p class="lab-note">左边是你即将签的授权元组，右边是签完之后发生的事。换一下「委托给谁」和「chain_id」，然后点几次「模拟收到转账」。最后试试撤销。</p>
+      <div class="grid2">
+        <div class="field"><label for="dgTarget">委托给谁</label><select id="dgTarget">
+          <option value="wallet">钱包官方的智能账户合约（源码已验证、有标签）</option>
+          <option value="sweeper">一个 3 小时前部署、无标签、源码未验证的合约</option>
+        </select></div>
+        <div class="field"><label for="dgChain">chain_id</label><select id="dgChain">
+          <option value="56">56（只在 BNB Chain 生效）</option>
+          <option value="0">0（在所有链上都生效）</option>
+        </select></div>
+      </div>
+      <div class="grid2">
+        <div>
+          <div class="fig-t" style="margin-bottom:.4rem">授权元组（你正在签的东西）</div>
+          <div class="dlg" id="dgTuple"></div>
+        </div>
+        <div>
+          <div class="fig-t" style="margin-bottom:.4rem">签完之后，你地址上的代码</div>
+          <div class="hexout" id="dgCode">（尚未签）</div>
+          <div class="row" style="margin-top:.6rem">
+            <button type="button" id="dgSign">签署并由对方提交</button>
+            <button type="button" class="ghost" id="dgRecv">模拟收到 500 USDT</button>
+            <button type="button" class="ghost" id="dgRevoke">签一笔撤销（委托零地址）</button>
+            <button type="button" class="ghost" id="dgReset">重置</button>
+          </div>
+        </div>
+      </div>
+      <div class="log" id="dgLog"></div>
+      <div class="grid3">
+        <div class="field"><label>累计收到</label><div class="readout" id="dgIn">0</div></div>
+        <div class="field"><label>还在你手里</label><div class="readout" id="dgKeep">0</div></div>
+        <div class="field"><label>被自动转走</label><div class="readout" id="dgLost">0</div></div>
+      </div>
+      <p class="lab-note" id="dgMsg"></p>
+      <div class="warn"><b>三条在钱包弹窗里能直接用的判断：</b>① 任何说「验证钱包」「激活账户」却要你签 <code>0x04</code> / 「Set Code」/ 「Smart Account」字样的页面，关掉；② 看委托目标地址有没有标签和已验证源码——钱包官方的智能账户合约一定有，钓鱼的一定没有；③ chain_id 为 0 的授权在<b>所有链</b>上都有效，正规钱包几乎不会这么签。</div>
+    </div>
+  </div>
+</section>
+
+<template id="d-7702-compare" data-title="7702、4337、多签：三种「智能账户」差在哪">
+  <p>三个词经常被混着叫「智能账户」，但它们解决的是不同问题，被攻击的方式也不同。</p>
+  <div class="scroller"><table class="t">
+    <thead><tr><th></th><th>EIP-7702</th><th>ERC-4337</th><th>多签合约（如 Safe）</th></tr></thead>
+    <tbody>
+      <tr><td><b>账户是什么</b></td><td>还是你的普通地址，只是临时挂了一份代码</td><td>一个独立的合约钱包地址，由 bundler 代为上链</td><td>一个合约地址，钥匙在 n 个人手里</td></tr>
+      <tr><td><b>需要协议改动吗</b></td><td>需要（新交易类型 <code>0x04</code>）</td><td>不需要（纯合约层 + 链下基础设施）</td><td>不需要</td></tr>
+      <tr><td><b>谁能替你付 gas</b></td><td>任何提交你授权的人</td><td>Paymaster</td><td>任何执行者</td></tr>
+      <tr><td><b>钓鱼打哪里</b></td><td><b>授权元组</b>——签一次，地址永久变壳</td><td>UserOperation 里的 callData——和普通签名钓鱼同类</td><td>签名者看到的界面（第 10 章 Bybit 案例）</td></tr>
+      <tr><td><b>撤销方式</b></td><td>再签一份指向零地址的授权</td><td>换 owner / 换验证模块</td><td>换签名者集合</td></tr>
+    </tbody>
+  </table></div>
+  <p>一个常见的组合是<b>「7702 + 4337」</b>：用 7702 把普通地址挂上一份 4337 兼容的账户代码，于是老地址直接获得批量交易、代付 gas 等能力而不用迁移资产。这也是钱包厂商主推的路线——以及钓鱼者模仿的对象。</p>
+  <p class="src">规范见 EIP-7702 与 ERC-4337 原文；本页不评价具体钱包产品。</p>
+</template>
+
+<template id="d-7702-revoke" data-title="为什么 revoke.cash 撤不掉它">
+  <p>第 08 章讲的 <code>approve</code> 是<b>代币合约里的一条记录</b>：「地址 A 允许地址 B 花 X 个币」。撤销它，就是再调一次 <code>approve(B, 0)</code>，把那条记录改掉——任何工具都能替你构造这笔交易，你签了就行。</p>
+  <p>7702 的委托不是记录，<b>是你账户上的代码</b>。改它只有一条路：你本人用<b>当前 nonce</b> 签一份新的授权元组（指向零地址），再由某笔 <code>0x04</code> 交易把它带上链。这里有三个和 approve 完全不同的地方：</p>
+  <ul>
+    <li><b>授权绑定 nonce</b>。工具没法提前替你准备好，必须在你钱包里实时签；</li>
+    <li><b>每条链单独撤</b>。如果当初签的是 chain_id = 0，它在所有支持 7702 的链上都生效，你要一条一条撤；</li>
+    <li><b>撤销前的每一笔入账都已经没了</b>。approve 的损失上限是额度；7702 的损失上限是「撤销前转进来的一切」。</li>
+  </ul>
+  <p>所以 revoke.cash 一类工具能<b>显示</b>你有委托（它读你地址上的代码就能看到 <code>0xef0100…</code>），但撤销按钮只能把你引导回钱包——主流钱包在账户设置里有类似「切换回普通账户」的入口，那才是真正的撤销。</p>
+  <p class="src">细节以各钱包当前版本的界面为准，本页不替任何产品背书。</p>
+</template>
+
+<section class="chap" id="c14" data-part="2026 专题">
+  <div class="chap-head"><span class="chap-num">14</span><h3>Blob 费市场：Rollup 的数据费是怎么定价的</h3></div>
+  <div class="prose">
+    <p class="lead">第 04 章说 Rollup 要把「最小必要数据」发回以太坊。从 2024 年 3 月起，这些数据走的是一条<b>独立的车道</b>：blob。它有自己的费率市场，和普通交易的 gas 价格互不影响——这就是为什么 2026 年 L2 上一笔转账的中位成本能压到千分之一美元级。</p>
+    <p>机制来自 EIP-4844，只有一条核心公式。每个区块有一个 blob <b>目标数</b>和<b>上限数</b>；协议维护一个累计量「超额 blob gas」：用得比目标多，它就涨；比目标少，它就跌（到 0 为止）。blob 的单价是这个累计量的指数函数：</p>
+    <div class="fml">blob 单价 = 1 wei × exp( 超额 blob gas ÷ 更新分数 )</div>
+    <p>后果有两个。一是<b>需求长期低于目标时，价格会一路跌到 1 wei 的地板</b>——这是 2026 年 8 月的现实，目标位 14 长期没被打满；二是一旦需求持续超过目标，价格按指数上涨，每个区块打满时涨幅约 11–14%（取决于当前参数），几十个区块就能涨几个数量级。</p>
+    <p>参数本身在 2025–2026 年改了四次，每次都只动目标、上限和更新分数三个数（这就是「BPO 分叉」的含义）：</p>
+  </div>
+  <div class="scroller">
+  <table class="t">
+    <thead><tr><th>生效</th><th>目标 / 上限</th><th>更新分数</th><th>打满一个区块的涨幅</th></tr></thead>
+    <tbody>
+      <tr><td>Dencun（2024-03）</td><td class="m">3 / 6</td><td class="m">3,338,477</td><td class="m">≈ +12.5%</td></tr>
+      <tr><td>Pectra（2025-05）</td><td class="m">6 / 9</td><td class="m">5,007,716</td><td class="m">≈ +8.2%</td></tr>
+      <tr><td>BPO1（2025-12-09）</td><td class="m">10 / 15</td><td class="m">8,346,193</td><td class="m">≈ +8.2%</td></tr>
+      <tr><td>BPO2（2026-01-07）</td><td class="m">14 / 21</td><td class="m">11,684,671</td><td class="m">≈ +8.2%</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="prose" style="margin-top:1.1rem">
+    <p class="note">「涨幅」= exp((上限 − 目标) × 131072 ÷ 更新分数) − 1，每个 blob 固定占 131,072 blob gas。截至 2026 年 8 月没有 BPO3；核心开发者把 BPO3 / BPO4 押后到对前两次的遥测复盘之后。</p>
+    <div class="deep-row">
+      <button type="button" class="deep" data-deep="d-blob-math">那条指数公式是怎么来的</button>
+      <button type="button" class="deep" data-deep="d-blob-why">目标位长期没打满，为什么不干脆降参数</button>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 14</span><span class="lab-title">把 L2 的需求拨过目标位，看 blob 价格怎么爆</span></div>
+    <div class="lab-body">
+      <p class="lab-note">模拟 400 个区块。拨「平均每块 blob 需求」：低于目标时价格贴地，高于目标时按指数上涨。预设可以切到假想的 BPO3 看参数怎么影响斜率。</p>
+      <div class="grid3">
+        <div class="field"><label for="bfPreset">参数预设</label><select id="bfPreset">
+          <option value="2">BPO2（当前，14 / 21）</option>
+          <option value="1">BPO1（10 / 15）</option>
+          <option value="p">Pectra（6 / 9）</option>
+          <option value="d">Dencun（3 / 6）</option>
+          <option value="3">假想 BPO3（18 / 27，分数按比例外推）</option>
+        </select></div>
+        <div class="field"><label for="bfDemand">平均每块 blob 需求</label><input type="range" id="bfDemand" min="0" max="27" step="0.5" value="9"><div class="lab-note" id="bfDemandV">9</div></div>
+        <div class="field"><label for="bfEth">ETH 价格（美元）</label><input type="number" id="bfEth" value="3000" min="1" step="50"></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>400 块后的 blob 单价</label><div class="readout" id="bfFee">—</div></div>
+        <div class="field"><label>一个 blob 的成本</label><div class="readout" id="bfBlob">—</div></div>
+        <div class="field"><label>摊到 2,000 笔 L2 交易，每笔</label><div class="readout" id="bfTx">—</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t">blob 单价（对数坐标，gwei）</div>
+        <div class="fig-s">每块需求围绕你设的平均值随机波动。注意纵轴是对数：一格是十倍。</div>
+        <div class="chartwrap"><canvas id="bfCanvas" height="220"></canvas><div class="ctip" id="tip_bfCanvas"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>blob 单价</span><span><i style="background:var(--s2)"></i>当块 blob 数（右轴）</span><span><i style="background:var(--text-3)"></i>目标</span></div>
+      </div>
+      <p class="lab-note" id="bfMsg"></p>
+      <div class="tip"><b>这解释了两件看似矛盾的事。</b>一是为什么 2026 年 L2 手续费能便宜到忽略不计——需求没到目标，数据费是 1 wei；二是为什么每次 L2 集体活跃时费率会「突然」翻几十倍——指数机制本来就是这么设计的，它要的是把需求压回目标位，而不是便宜。<b>一个 blob 摊给的交易数</b>（这里默认 2,000）由 L2 的压缩效率决定，这才是各家 L2 费率差异的真正来源。</div>
+    </div>
+  </div>
+</section>
+
+<template id="d-blob-math" data-title="那条指数公式是怎么来的">
+  <p>EIP-4844 的定价来自 EIP-1559 的同一个思路——<b>价格是「累计超额」的函数，而不是当块供需的函数</b>——只是把线性更新换成了指数。</p>
+  <h4>三步</h4>
+  <ol>
+    <li>每个区块结束后更新累计量：<code>excess = max(0, excess + 本块用掉的 blob gas − 目标 blob gas)</code>。目标 blob gas = 目标数 × 131,072。</li>
+    <li>单价：<code>base_fee_per_blob_gas = fake_exponential(1, excess, UPDATE_FRACTION)</code>。<code>fake_exponential</code> 是用整数运算近似 <code>1 × e^(excess / UPDATE_FRACTION)</code> 的泰勒展开，避免链上做浮点。</li>
+    <li>每个 blob 的费用 = 131,072 × 单价。这笔钱<b>全部销毁</b>，不给验证者——所以验证者没有动力人为制造 blob 拥堵。</li>
+  </ol>
+  <h4>更新分数的含义</h4>
+  <p>它决定「每多用一个目标量，价格涨多少」。把 <code>(上限 − 目标) × 131072 / UPDATE_FRACTION</code> 算出来就是一个打满区块的对数涨幅：Dencun 是 ln(1.125)，之后三次参数都把它定在约 ln(1.082)——也就是说 BPO 分叉在抬高容量的同时，<b>刻意把价格反应的斜率放缓了一点</b>，让 L2 有更多区块的时间调整提交节奏。</p>
+  <h4>实验 14 做了什么简化</h4>
+  <ul>
+    <li>用浮点 <code>Math.exp</code> 代替 <code>fake_exponential</code>，误差在万分之一以下；</li>
+    <li>每块需求按你设的均值加随机扰动生成，真实需求会有更强的自相关（L2 通常按固定节奏批量提交）；</li>
+    <li>忽略了 blob 的执行层 gas（一笔携带 blob 的交易仍要付 21,000+ 普通 gas），那部分通常只占总成本的一小部分。</li>
+  </ul>
+  <p class="src">规范见 EIP-4844、EIP-7691（Pectra 参数）、EIP-7892（BPO 分叉机制）与 EIP-8135（BPO2 参数）。</p>
+</template>
+
+<template id="d-blob-why" data-title="目标位长期没打满，为什么不干脆降参数">
+  <p>截至 2026 年 8 月，主网 blob 目标是 14，实际平均用量长期在目标以下，价格贴着 1 wei 的地板。直觉上这像是「参数定高了」，但核心开发者的选择是<b>不降、也暂时不升</b>，理由有三层。</p>
+  <ul>
+    <li><b>降参数不会带来任何收益。</b>价格已经在地板上，降目标只会让费率更早开始上涨，对 L2 和用户都没有好处；唯一的「收益」是节点少存一些数据，而 Fusaka 引入的 PeerDAS 已经把节点的存储负担和 blob 数量解耦了大半。</li>
+    <li><b>升参数要等遥测。</b>BPO1、BPO2 把上限推到 21 后，网络在高负载下的传播延迟、孤块率、节点带宽这些指标需要时间观察。开发者把 BPO3 / BPO4 押后到这轮复盘之后，而不是按预定日程机械推进。</li>
+    <li><b>真正的瓶颈换地方了。</b>2026 年 L2 的成本大头已经不是数据费而是各自的执行与证明成本；Glamsterdam 的 ePBS 会给出块者更长的传播窗口，这才是下一轮抬高 blob 上限的前提。</li>
+  </ul>
+  <p>所以一个「长期没打满的目标位」在这里是设计意图：<b>容量先于需求，让费率在大部分时间里不成为 L2 的约束</b>。它的反面——需求长期高于目标——才是要紧急处理的状态。</p>
+  <p class="src">参数与时间线见本章表格；「押后 BPO3 / BPO4」的口径来自核心开发者会议纪要与以太坊基金会 2026 年的公开表述，具体日期以官方为准。</p>
+</template>
+
+<section class="chap" id="c15" data-part="2026 专题">
+  <div class="chap-head"><span class="chap-num">15</span><h3>零知识证明：不用相信任何人，到底是怎么做到的</h3></div>
+  <div class="prose">
+    <p class="lead">第 01 章的默克尔证明让你<b>不下载整个区块</b>就能验证一笔交易。零知识证明把这件事推到极限：<b>不重跑整条链</b>，就能验证「这一万笔交易执行后的状态根确实是这个」。Base 的 Azul 升级、所有 ZK Rollup、以及越来越多的跨链桥，底下都是它。</p>
+    <p>它的数学很重，但<b>直觉只有一条</b>：让作弊者每一轮都只有固定的概率蒙对，然后多做几轮。一个经典的例子——</p>
+    <p>你有一红一绿两个球，朋友是红绿色盲，不信你能分辨。于是：朋友把两个球拿到背后，<b>随机决定换不换手</b>，再拿出来问你「换了没有」。你能分辨颜色，就每轮都答对；你在猜，每轮只有 50% 蒙对。二十轮全对之后，朋友相信了——而他<b>仍然不知道哪个是红、哪个是绿</b>。这就是零知识：他只学到了「你能分辨」这一个比特，别的什么都没学到。</p>
+    <p>三个性质分别对应三件事：<b>完备性</b>（你真能分辨，就一定能通过）、<b>可靠性</b>（你在猜，通过的概率是 2<sup>−n</sup>）、<b>零知识</b>（验证者学不到颜色）。真正的证明系统把「换不换手」换成多项式上的随机挑战，把「二十轮」压缩成一份几百字节的证明——但结构就是这个。</p>
+    <div class="deep-row">
+      <button type="button" class="deep" data-deep="d-zk-proofs">欺诈证明、有效性证明、TEE：三种「证明」谁能推翻谁</button>
+      <button type="button" class="deep" data-deep="d-zk-snark">SNARK 那几个字母分别省掉了什么</button>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head"><span class="lab-id">实验 15</span><span class="lab-title">当一次色盲验证者</span></div>
+    <div class="lab-body">
+      <p class="lab-note">你是色盲的验证者。先决定证明者是「真能分辨」还是「在猜」（现实里你当然不知道——这里是上帝视角），然后一轮一轮问。看作弊者能撑几轮。</p>
+      <div class="grid3">
+        <div class="field"><label for="zkMode">证明者</label><select id="zkMode"><option value="honest">真能分辨颜色</option><option value="cheat">色盲，在猜</option></select></div>
+        <div class="field"><label>本轮两个球</label><div class="readout" id="zkBalls" style="font-size:1rem"><span class="zk-ball" style="background:var(--danger)"></span>左　<span class="zk-ball" style="background:var(--ok)"></span>右</div></div>
+        <div class="field"><label>操作</label><div class="row"><button type="button" id="zkOne">问一轮</button><button type="button" class="ghost" id="zkTen">连问 10 轮</button><button type="button" class="ghost" id="zkReset">重置</button></div></div>
+      </div>
+      <div class="zk-rounds" id="zkRounds"></div>
+      <div class="grid3">
+        <div class="field"><label>已通过轮数</label><div class="readout" id="zkN">0</div></div>
+        <div class="field"><label>作弊者走到这里的概率</label><div class="readout" id="zkP">100%</div></div>
+        <div class="field"><label>验证者学到的颜色信息</label><div class="readout good" id="zkLeak">0 比特</div></div>
+      </div>
+      <div class="fig">
+        <div class="fig-t">作弊者蒙混过关的概率随轮数下降（对数坐标）</div>
+        <div class="fig-s">每轮减半。40 轮之后大约是一万亿分之一——真实证明系统的「可靠性误差」通常远小于这个数。</div>
+        <div class="chartwrap"><canvas id="zkCanvas" height="200"></canvas><div class="ctip" id="tip_zkCanvas"></div></div>
+      </div>
+      <div class="prose">
+        <h4>再进一步：把「你来随机决定换不换」交给哈希</h4>
+        <p class="lab-note">上面的游戏需要你和证明者来回互动。链上没法互动——合约不能「随机问一句」。办法是<b>让证明者自己把问题算出来</b>：先对自己的承诺做哈希，把哈希的每一位当作「换 / 不换」的挑战。证明者没法预测哈希，所以等于被问了一串它控制不了的问题。这叫 Fiat–Shamir 变换，是所有非交互证明的基础。</p>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="zkCommit">证明者的承诺（随便改）</label><input type="text" id="zkCommit" value="state_root=0x3f2a… batch=1041"></div>
+        <div class="field"><label>sha256 的前 32 位 → 32 轮挑战</label><div class="hexout" id="zkFS"></div></div>
+      </div>
+      <p class="lab-note" id="zkMsg"></p>
+      <div class="tip"><b>从这个游戏到 Rollup 只差两步替换：</b>把「换不换球」换成「在随机点上检查多项式等式」，每轮作弊成功率从 1/2 降到几乎为零；把「二十轮」用 Fiat–Shamir 压成一份证明，验证者（L1 合约）只要做一次固定成本的检查。于是 L1 不用重跑一万笔交易，就能确认状态根——<b>这不是「相信 L2 的运营方」，是数学上的必然</b>。</div>
+    </div>
+  </div>
+</section>
+
+<template id="d-zk-proofs" data-title="欺诈证明、有效性证明、TEE：三种「证明」谁能推翻谁">
+  <p>Rollup 和桥里说的「证明」至少有三种，信任假设完全不同。Base 的 Azul 升级把其中两种放在了同一座桥上，正好拿来对照。</p>
+  <div class="scroller"><table class="t">
+    <thead><tr><th></th><th>欺诈证明（乐观）</th><th>有效性证明（ZK）</th><th>TEE 证明</th></tr></thead>
+    <tbody>
+      <tr><td><b>证明的是什么</b></td><td>「这个状态根是<b>错的</b>」——只有出错时才需要证明</td><td>「这个状态根是<b>对的</b>」——每次都要证明</td><td>「这段代码确实在一块可信硬件里跑出了这个结果」</td></tr>
+      <tr><td><b>你在相信谁</b></td><td>挑战期内至少有一个诚实且在线的观察者</td><td>数学，以及证明系统的实现没有 bug</td><td>硬件厂商，以及这块硬件没有被物理或侧信道攻破</td></tr>
+      <tr><td><b>提款要等多久</b></td><td>挑战期（7 天 / 6.4 天）</td><td>证明生成 + 验证，分钟到小时</td><td>很快，但单点</td></tr>
+      <tr><td><b>失效方式</b></td><td>活性：观察者被 DoS 或都下线</td><td>电路或验证器的 bug（历史上出现过可被构造的假证明）</td><td>硬件漏洞；密钥提取；以及<b>停摆</b>——Azul 上线次日 TEE 停产 36 小时就是这种</td></tr>
+    </tbody>
+  </table></div>
+  <h4>Azul 的排序</h4>
+  <p>Base 规定：TEE 与 ZK 任一路径都能单独推进提案；<b>两者冲突时 ZK 覆盖 TEE</b>；两者一致时提款压到约 1 天，只有一条时仍走 7 天。翻译成信任语言就是——TEE 负责快，ZK 负责对，乐观挑战期负责兜底。三种证明不是替代关系，是叠在一起的。</p>
+  <p>读 L2BEAT 的 Stage 分级时，看的也是这一层：「有没有证明系统」只是第一问，「证明系统失效时谁能接管」才是 Stage 1 与 Stage 2 的分水岭。</p>
+  <p class="src">Azul 的机制描述以 Base 官方文档为准；「ZK 覆盖 TEE」为上线时的规则，后续可能调整。</p>
+</template>
+
+<template id="d-zk-snark" data-title="SNARK 那几个字母分别省掉了什么">
+  <p><b>zk-SNARK</b> = zero-knowledge <b>S</b>uccinct <b>N</b>on-interactive <b>AR</b>gument of <b>K</b>nowledge。每个字母都对应实验 15 里的一个动作：</p>
+  <ul>
+    <li><b>Succinct（简洁）</b>：证明很短、验证很快，<b>且验证成本不随被证明的计算规模增长</b>。游戏里「二十轮」被压成固定大小——这是它能放进 L1 合约的原因。</li>
+    <li><b>Non-interactive（非交互）</b>：不需要验证者来回提问。实验下半部分的 Fiat–Shamir 就是做这件事：用哈希代替验证者的随机性。</li>
+    <li><b>Argument（论证）</b>而不是 Proof：可靠性依赖「作弊者算力有限」这类计算假设，不是信息论意义上的绝对。</li>
+    <li><b>of Knowledge</b>：证明者不只是证明「存在一个解」，而是证明「我知道那个解」——对应游戏里「你能分辨」而不是「颜色可以被分辨」。</li>
+  </ul>
+  <h4>两个工程上常被问到的点</h4>
+  <ul>
+    <li><b>可信设置</b>：一部分 SNARK 需要一次性的多方仪式生成公共参数，参与者里只要有一个人销毁了自己的那份随机数，系统就安全。STARK 一类系统不需要这一步（「透明」），代价是证明更大。</li>
+    <li><b>证明成本在谁那边</b>：验证便宜，<b>生成昂贵</b>。Rollup 的证明者要为每个批次跑大量计算，这是 2026 年 ZK Rollup 成本结构里最大的一块，也是它们和乐观 Rollup 在费用上仍有差距的原因。</li>
+  </ul>
+  <p class="src">概念性介绍，不涉及具体证明系统的参数；想再往下读，从 Groth16、PLONK、STARK 三条线的原始论文入手。</p>
+</template>
+
+
+<footer class="foot">
+  <p><b>关于这一页。</b>面向已经读完第一课的人，讲的是机制与自我保护，不包含任何投资建议、币种推荐或收益预期。所有实验都在你自己的浏览器里本地运行，不联网、不收集任何信息。</p>
+  <p>系列：<a href="01-basics.html" target="_blank" rel="noopener">链上第一课</a> · <a href="03-mechanics.html" target="_blank" rel="noopener">链上机制课（第三课，BNB Chain 主线）</a> · <a href="../dashboard/indicator-lab.html" target="_blank" rel="noopener">指标读法实验室</a></p>
+  <p><b>时效性提醒。</b>本页的协议参数、L2 评级、水龙头与钱包信息<b>已于 <span data-reviewed="cn">2026 年 8 月 22 日</span>整体复核过一轮</b>（质押量、挑战期、Stage 分级、blob 参数、SSTORE gas、EIP-7702 占比口径等多处已按最新数据修订）。这个领域半年就会变一次样——用之前请自己去 <a href="https://l2beat.com" target="_blank" rel="noopener">l2beat.com</a>、<a href="https://ethereum.org/en/developers/docs/networks/" target="_blank" rel="noopener">ethereum.org 网络文档</a> 和 <a href="https://revoke.cash" target="_blank" rel="noopener">revoke.cash</a> 复核一遍。安全事件数据引自 TRM Labs 2026 上半年报告及公开事故分析。</p>
+</footer>
+
+</main>
+</div></div>
+</body>
+</html>
