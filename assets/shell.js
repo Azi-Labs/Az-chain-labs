@@ -70,7 +70,7 @@
 
     var logo = el('a', 'site-logo');
     logo.href = BASE || './';
-    logo.innerHTML = '<span class="logo-mark">Az</span><span class="wordmark">chain<b>labs</b></span>';
+    logo.innerHTML = '<span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 10.5 36 17.5v14L24 38.5 12 31.5v-14Z" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linejoin="round"/><path d="M17.5 31.5 24 18l6.5 13.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="36" cy="17.5" r="3.4" fill="#ffb02e"/></svg></span><span class="wordmark">Az-chain<b>labs</b></span>';
     bar.appendChild(logo);
 
     var nav = el('nav', 'unit-nav');
