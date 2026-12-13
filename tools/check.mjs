@@ -106,6 +106,15 @@ for (const u of site.units) {
   for (const c of u.chapters) {
     chapters++;
     labs += c.labs.length;
+    // 搜索、首页演示和下一项实验共用片段地址。必须在 JS 启动前就能定位。
+    for (const lab of c.labs) {
+      if (!/^\d+$/.test(lab.n)) continue;
+      const anchor = 'id="lab-' + lab.n + '"';
+      if (s.split(anchor).length !== 2) {
+        bad(u.path + ' 里实验 ' + lab.n + ' 的定位点缺失或重复');
+        miss++;
+      }
+    }
     if (!s.includes(`id="${c.id}"`)) { bad(`${u.path} 里找不到章节 #${c.id}（${c.t}）`); miss++; }
   }
   /* 只数带编号的实验；附录那种没有编号的面板不算 */

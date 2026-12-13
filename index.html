@@ -4,34 +4,76 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Az-chain-labs · 链上实验室</title>
-<meta name="description" content="一套面向中文读者的链上教材：三课加一个指标看板，39 个可动手拨参数的交互实验，以 BNB Chain 为主线。不讲故事、不给建议，只把机制拆开。">
+<meta name="description" content="通过 44 个交互实验学习链上机制。以 BNB Chain 为主线，三门课程和一份教学看板都在浏览器里运行。">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <script src="https://azi36.com/assets/hit.js" data-site="chain" defer></script>
-<link rel="stylesheet" href="assets/style.css?v=5">
+<link rel="stylesheet" href="assets/style.css?v=6">
 <link rel="icon" href="assets/favicon.svg">
-<script src="assets/site.js?v=5" defer></script>
-<script src="assets/glossary.js?v=5" defer></script>
-<script src="assets/labs.js?v=5" defer></script>
-<script src="assets/shell.js?v=5" defer></script>
-<script src="assets/home.js?v=5" defer></script>
+<script src="assets/site.js?v=6" defer></script>
+<script src="assets/glossary.js?v=6" defer></script>
+<script src="assets/labs.js?v=6" defer></script>
+<script src="assets/shell.js?v=6" defer></script>
+<script src="assets/home.js?v=6" defer></script>
 </head>
 <body data-unit="" data-base="" class="home">
 
 <div class="wrap">
 <main>
 
-<header class="hero">
-  <div class="eyebrow">Az-chain-labs</div>
-  <h1>链上实验室</h1>
-  <p class="sub">不讲故事，不给建议，只做一件事：<b>把机制拆开，让你自己拨参数看它怎么变</b>。三课加一个指标看板，<b>44 个交互实验</b>，全部在浏览器里本地运行——不联网、不收集任何信息。具体例子以 <b>BNB Chain</b> 为主线。</p>
-  <div class="hero-meta">
-    <span class="tag">44 个交互实验</span>
-    <span class="tag">52 个章节</span>
-    <span class="tag">无需前置知识</span>
-    <span class="tag">事实核到 <span data-reviewed>2026-08-22</span></span>
+<header class="lab-intro">
+  <div class="lab-copy">
+    <div class="lab-caption">AZ-CHAIN LABS</div>
+    <h1><span>链上</span>实验室</h1>
+    <p>从一笔转账到一条链。以 BNB Chain 为主线，动手改数据、调参数，观察每一步怎么发生。</p>
+    <div class="lab-actions">
+      <a href="lessons/01-basics.html" id="startUnit">开始第一课 <span aria-hidden="true">→</span></a>
+      <button type="button" id="findLab">挑选实验</button>
+    </div>
+    <div class="lab-info">44 个交互实验 <span>·</span> 52 个章节 <span>·</span> 浏览器本地运行</div>
   </div>
+  <a class="block-model" href="lessons/01-basics.html#lab-02" aria-label="试做实验，改写一个区块">
+    <div class="board" aria-hidden="true">
+      <div class="assembly">
+        <div class="wiring">
+          <svg viewBox="0 0 600 600" fill="none" stroke="currentColor">
+            <defs>
+              <g id="traces">
+                <path d="M248 260V160L184 96V24m80 240V126L239 101V58m42 206V28m18 236V116l50-50V35m-29 229V148l77-77V48m-57 216v-98l98-98"/>
+                <g fill="currentColor">
+                  <circle cx="239" cy="58" r="4"/><circle cx="184" cy="24" r="5"/>
+                  <circle cx="397" cy="48" r="4"/><circle cx="281" cy="28" r="4"/>
+                  <circle cx="438" cy="68" r="6"/>
+                </g>
+                <path class="signal" d="M299 216V116l50-50V35M248 260V160L184 96V24" stroke-width="3"/>
+              </g>
+            </defs>
+            <use href="#traces"/><use href="#traces" transform="rotate(90 300 300)"/>
+            <use href="#traces" transform="rotate(180 300 300)"/><use href="#traces" transform="rotate(270 300 300)"/>
+          </svg>
+        </div>
+        <div class="block base">
+          <div class="surface"></div>
+          <div class="edge edge-a"></div><div class="edge edge-b"></div>
+        </div>
+        <div class="block core">
+          <div class="surface"></div>
+          <div class="edge edge-a"></div><div class="edge edge-b"></div>
+        </div>
+        <div class="block lid">
+          <div class="surface">
+            <svg width="62%" height="62%" fill="currentColor" viewBox="0 0 100 100">
+              <rect x="36" y="36" width="28" height="28" rx="3"/>
+              <path d="M10 48V10H48V22H22V48ZM52 10H90V48H78V22H52ZM10 52H22V78H48V90H10ZM90 52V90H52V78H78V52Z"/>
+            </svg>
+          </div>
+          <div class="edge edge-a"></div><div class="edge edge-b"></div>
+        </div>
+      </div>
+    </div>
+    <span class="block-link">试一试 · 改写一个区块 <b aria-hidden="true">↗</b></span>
+  </a>
 </header>
 
 <section class="home-prog" id="homeProg" hidden>
@@ -44,10 +86,11 @@
   <p class="lab-note" id="hpNext"></p>
 </section>
 
-<section class="path" id="pathCards"></section>
+<div class="path-title"><h2>学习路径</h2><span>内容核对至 <span data-reviewed>2026-08-22</span></span></div>
+<section class="path" id="pathCards" aria-label="选择课程或看板"></section>
 
 <section class="home-sec">
-  <h2>怎么用这套东西</h2>
+  <h2>如何学习</h2>
   <div class="steps">
     <div class="step"><span class="sn">01</span><div><b>按顺序读</b><p>第一课假设你完全没有基础；第二课假设你读完了第一课；第三课假设你读完了第二课。跳着读也行，但正文里的交叉引用会告诉你缺了哪一块。</p></div></div>
     <div class="step"><span class="sn">02</span><div><b>每个实验都动手拨一遍</b><p>光看结论没有意义。滑杆拖到极端值、把参数调成离谱的数字，看它什么时候崩——这才是这套材料想教的东西。做完点「标记完成」，进度会记在这台设备上。</p></div></div>
@@ -57,7 +100,7 @@
 </section>
 
 <section class="home-sec">
-  <h2>几条说在前面的话</h2>
+  <h2>内容说明</h2>
   <div class="prose">
     <div class="tip"><b>关于「以 BNB Chain 为主线」。</b>凡是能落到具体链上的例子——区块浏览器、DEX、借贷协议、真实攻击案例、测试网参数——一律用 BNB Chain 的版本。少数机制在 BNB Chain 上没有对应物（以太坊的 Rollup 分级、32 ETH 质押门槛），则保留以太坊的版本<b>并在文中明确标注</b>，不混为一谈。</div>
     <div class="warn"><b>免责声明。</b>本站内容仅用于技术教育，<b>不构成任何投资建议</b>，不推荐任何币种、平台或策略，也不预测价格。页面中的「因子策略」等模型只是演示方法论的玩具，其表现没有任何现实意义。加密资产波动极大，<b>本金完全亏损是真实且常见的结果</b>；在不同法域下参与交易的合法性差异很大，请先读第一课第 08 章，并以当地最新官方文件与专业意见为准。</div>

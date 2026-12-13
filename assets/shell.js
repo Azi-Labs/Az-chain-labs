@@ -24,8 +24,15 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
 
   /* ---------- 进度：跨页共享一份 ---------- */
-  var prog = {};
-  try { prog = JSON.parse(localStorage.getItem(PROG_KEY) || '{}') || {}; } catch (e) { prog = {}; }
+  function readProgress() {
+    try { return JSON.parse(localStorage.getItem(PROG_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+  var prog = readProgress();
+  // 首页可能直接从前进/后退缓存恢复。回到它时再读取课程页的最新记录。
+  function refreshHome() {
+    if (!unit) w.AZLABS.prog = prog = readProgress();
+  }
   function saveProg() { try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch (e) { } }
   function unitProg(code) {
     if (!prog[code]) prog[code] = { labs: {}, read: 0 };
@@ -35,7 +42,7 @@
   function labsDone(code) { var p = prog[code]; if (!p || !p.labs) return 0; var n = 0; for (var k in p.labs) if (p.labs[k]) n++; return n; }
   function totalDone() { var n = 0; SITE.units.forEach(function (u) { n += labsDone(u.code); }); return n; }
   function totalLabs() { var n = 0; SITE.units.forEach(function (u) { n += u.labCount || 0; }); return n; }
-  w.AZLABS = { prog: prog, save: saveProg, labsDone: labsDone, totalDone: totalDone, totalLabs: totalLabs, unitProg: unitProg };
+  w.AZLABS = { prog: prog, refreshHome: refreshHome, save: saveProg, labsDone: labsDone, totalDone: totalDone, totalLabs: totalLabs, unitProg: unitProg };
 
   /* ---------- 主题 ---------- */
   function curTheme() {
@@ -79,7 +86,8 @@
       var a = el('a');
       a.href = BASE + u.path;
       a.style.setProperty('--u', 'var(--u-' + u.code + ', var(--brand))');
-      a.innerHTML = '<span class="dot"></span><span>' + esc(u.title) + '</span>';
+      a.innerHTML = '<span class="dot"></span><span class="unit-title">' + esc(u.title) + '</span>' +
+        '<span class="short-name">' + esc(({ L1: '入门', L2: '进阶', L3: '机制', LAB: '看板' })[u.code] || u.title) + '</span>';
       a.title = u.title;
       a.setAttribute('aria-label', u.title);
       if (u.code === UNIT) a.setAttribute('aria-current', 'page');
@@ -90,7 +98,7 @@
     var act = el('div', 'hdr-actions');
     var sh = el('button', 'search-hint');
     sh.type = 'button';
-    sh.innerHTML = '<svg style="width:.85rem;height:.85rem;fill:none;stroke:currentColor;stroke-width:2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>搜索章节与实验</span><kbd>⌘K</kbd>';
+    sh.innerHTML = '<svg style="width:.85rem;height:.85rem;fill:none;stroke:currentColor;stroke-width:2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>搜索章节与实验</span><kbd>' + (/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K') + '</kbd>';
     sh.addEventListener('click', openSearch);
     act.appendChild(sh);
 
@@ -115,14 +123,19 @@
   }
 
   /* ---------- 搜索 ---------- */
-  var mask, input, results, idx = [], sel = 0;
+  var mask, input, results, idx = [], sel = 0, onlyLabs = false, opener;
   function buildIndex() {
     SITE.units.forEach(function (u) {
       idx.push({ u: u.title, t: u.title + ' · ' + u.sub, k: '课程', href: BASE + u.path, s: u.title + ' ' + u.sub + ' ' + u.desc });
       (u.chapters || []).forEach(function (c) {
         idx.push({ u: u.title, t: c.n + ' ' + c.t, k: c.part || '章节', href: BASE + u.path + '#' + c.id, s: c.t + ' ' + c.n + ' ' + (c.part || '') });
         (c.labs || []).forEach(function (l) {
-          idx.push({ u: u.title, t: '实验 ' + l.n + ' · ' + l.t, k: '实验', href: BASE + u.path + '#' + c.id, s: l.t + ' 实验 ' + l.n });
+          var numbered = /^\d+$/.test(l.n);
+          idx.push({
+            u: u.title, t: '实验 ' + l.n + ' · ' + l.t, k: '实验', numbered: numbered,
+            href: BASE + u.path + '#' + (numbered ? 'lab-' + l.n : c.id),
+            s: l.t + ' 实验 ' + l.n + ' ' + u.title
+          });
         });
       });
     });
@@ -137,6 +150,7 @@
     box.appendChild(results);
     box.appendChild(el('div', 'search-foot', '<span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span>'));
     mask.appendChild(box);
+    mask.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSearch(); });
     mask.addEventListener('click', function (e) { if (e.target === mask) closeSearch(); });
     input.addEventListener('input', function () { render(input.value); });
     input.addEventListener('keydown', function (e) {
@@ -144,7 +158,6 @@
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, items.length - 1); mark(items); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); mark(items); }
       else if (e.key === 'Enter') { if (items[sel]) items[sel].click(); }
-      else if (e.key === 'Escape') closeSearch();
     });
     d.body.appendChild(mask);
   }
@@ -160,19 +173,30 @@
   }
   function render(q) {
     q = (q || '').trim(); sel = 0;
-    var list = q ? idx.filter(function (r) { return r.s.toLowerCase().indexOf(q.toLowerCase()) >= 0; }) : idx.slice(0, 24);
+    var pool = onlyLabs ? idx.filter(function (r) { return r.numbered; }) : idx;
+    var list = q ? pool.filter(function (r) { return r.s.toLowerCase().indexOf(q.toLowerCase()) >= 0; }) : pool;
     if (!list.length) { results.innerHTML = '<div class="search-empty">没找到「' + esc(q) + '」<br><span style="font-size:.8rem">试试「重入」「资金费率」「无常损失」「蜜罐」</span></div>'; return; }
     results.innerHTML = '';
-    list.slice(0, 40).forEach(function (r) {
+    list.forEach(function (r) {
       var a = el('a', 'sr');
       a.href = r.href;
+      a.addEventListener('click', function (e) { if (!e.metaKey && !e.ctrlKey) closeSearch(); });
       a.innerHTML = '<span class="u">' + esc(r.u.replace('链上', '').replace('指标读法', '')) + '</span><span class="t">' + hi(r.t, q) + '</span><span class="k">' + esc(r.k) + '</span>';
       results.appendChild(a);
     });
     mark(results.querySelectorAll('.sr'));
   }
-  function openSearch() { mask.classList.add('open'); input.value = ''; render(''); setTimeout(function () { input.focus(); }, 30); }
-  function closeSearch() { mask.classList.remove('open'); }
+  function openSearch(mode) {
+    onlyLabs = mode === 'labs';
+    opener = d.activeElement;
+    mask.classList.add('open');
+    input.placeholder = onlyLabs ? '按名称筛选实验…' : '搜章节、实验、术语…';
+    input.value = ''; render(''); input.focus();
+  }
+  function closeSearch() {
+    mask.classList.remove('open');
+    if (opener) opener.focus({ preventScroll: true });
+  }
 
   /* ---------- 左侧目录 ---------- */
   function buildRail() {
@@ -201,6 +225,10 @@
         es.forEach(function (e) {
           if (!e.isIntersecting) return;
           var i = secs.indexOf(e.target);
+          if (!prog.last || prog.last.unit !== UNIT || prog.last.chapter !== e.target.id) {
+            prog.last = { unit: UNIT, chapter: e.target.id };
+            saveProg();
+          }
           links.forEach(function (a, j) { a.classList.toggle('on', j === i); });
         });
       }, { rootMargin: '-15% 0px -70% 0px' });
@@ -411,7 +439,7 @@
       var h = d.documentElement, max = h.scrollHeight - h.clientHeight;
       var p = max > 0 ? Math.min(100, w.scrollY / max * 100) : 0;
       if (topBar) topBar.style.width = p + '%';
-      if (unit) { var up = unitProg(UNIT); if (p > (up.read || 0)) { up.read = Math.round(p); saveProg(); } }
+      if (unit) { var up = unitProg(UNIT); if (Math.round(p) > (up.read || 0)) { up.read = Math.round(p); saveProg(); } }
     }
     w.addEventListener('scroll', upd, { passive: true });
     w.addEventListener('resize', upd);
@@ -431,6 +459,8 @@
     topBar = buildHeader();
     buildIndex();
     buildSearch();
+    var findLab = d.getElementById('findLab');
+    if (findLab) findLab.addEventListener('click', function () { openSearch('labs'); });
     buildRail();
     wireLabs();
     buildPager();

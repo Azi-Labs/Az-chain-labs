@@ -9,12 +9,12 @@
 <meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <script src="https://azi36.com/assets/hit.js" data-site="chain" defer></script>
-<link rel="stylesheet" href="../assets/style.css?v=5">
+<link rel="stylesheet" href="../assets/style.css?v=6">
 <link rel="icon" href="../assets/favicon.svg">
-<script src="../assets/site.js?v=5" defer></script>
-<script src="../assets/glossary.js?v=5" defer></script>
-<script src="../assets/labs.js?v=5" defer></script>
-<script src="../assets/shell.js?v=5" defer></script>
+<script src="../assets/site.js?v=6" defer></script>
+<script src="../assets/glossary.js?v=6" defer></script>
+<script src="../assets/labs.js?v=6" defer></script>
+<script src="../assets/shell.js?v=6" defer></script>
 <script src="01-basics.js?v=2" defer></script>
 </head>
 <body data-unit="L1" data-base="../" class="ch-l1">
@@ -73,7 +73,7 @@
   </table>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-01">
     <div class="lab-head"><span class="lab-id">实验 01</span><span class="lab-title">哈希：数据的指纹</span></div>
     <div class="lab-body">
       <div class="field">
@@ -96,7 +96,7 @@
     <p>更狠的是，写一页的资格不是白给的：你得反复试一个随机数，直到整页的哈希碰巧以几个 0 开头。这个碰运气的过程就是<span class="kw">挖矿</span>，它把“改账”的成本从“改一个数字”抬成了“重新烧掉几百亿次计算”。下面这个实验你可以亲手试一次。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-02">
     <div class="lab-head"><span class="lab-id">实验 02</span><span class="lab-title">篡改一条链，看它怎么塌</span></div>
     <div class="lab-body">
       <p class="lab-note">四个区块已经“挖好”了——每个的哈希都以 <code>0000</code> 开头，而且都扣着上一块。试着改掉第 1 块的账目内容，然后往后看。</p>
@@ -119,7 +119,7 @@
     <p>一整套东西是这样一层层推导出来的，方向<b>只能从左往右</b>，反过来算不回去：</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-03">
     <div class="lab-head"><span class="lab-id">实验 03</span><span class="lab-title">从助记词到地址，走一遍</span></div>
     <div class="lab-body">
       <div class="row"><button id="genKey">生成一组演示钥匙</button><button class="ghost" id="genKey2">再来一组</button></div>
@@ -165,7 +165,7 @@
     <div class="warn"><b>三种最常见的、一旦发生就找不回来的错误：</b>地址粘贴错了一位；选错了网络（比如把币按“以太坊主网”发到了只支持“BSC”的地址）；给了一个交易所不支持的币种。任何一种，钱都会永远停在那里。<b>第一次转账，永远先转一笔极小额试试。</b></div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-04">
     <div class="lab-head"><span class="lab-id">实验 04</span><span class="lab-title">Gas 费：为什么同样转账，有时几毛有时上百</span></div>
     <div class="lab-body">
       <p class="lab-note">手续费 = <b>Gas 用量 × Gas 单价</b>。Gas 用量由你做的事情决定（转个币便宜，跑个复杂合约贵）；Gas 单价由当下网络有多挤决定，会实时波动。<b>下拉框里除 21,000 外都是经验区间</b>（21,000 是协议固定值，其余随合约实现而异：ERC-20 转账约 45,000–65,000，Uniswap V2 约 150,000、V3 常在 180,000 以上，NFT 铸造 100,000–200,000，首次 approve 约 46,000、改额度约 29,000）。自己改数字感受一下。</p>
@@ -201,7 +201,7 @@
     <p>比特币看 mempool.space 或 blockchain.com，<b>BNB Chain 看 BscScan</b>，以太坊看 Etherscan——其他链基本都有对应的 xxxscan。把交易哈希、地址或区块号粘进搜索框就行。下面是一笔交易页面上你必须看懂的字段，点每一行看它的意思。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-05">
     <div class="lab-head"><span class="lab-id">实验 05</span><span class="lab-title">解剖一个交易页面</span></div>
     <div class="lab-body">
       <div class="exp" id="expBox"></div>
@@ -234,7 +234,7 @@
     <p>这是新手最容易上钩的一句话，而它在数学上几乎总是荒谬的。决定一个币“值多少钱”的不是单价，是<span class="kw">市值 = 单价 × 流通量</span>。单价低往往只是因为发行量大。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-06">
     <div class="lab-head"><span class="lab-id">实验 06</span><span class="lab-title">市值算一下就醒了</span></div>
     <div class="lab-body">
       <div class="grid2">
@@ -247,7 +247,7 @@
     </div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-07">
     <div class="lab-head"><span class="lab-id">实验 07</span><span class="lab-title">跌下去容易，涨回来很难</span></div>
     <div class="lab-body">
       <div class="grid2">
@@ -298,7 +298,7 @@
   </table>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-08">
     <div class="lab-head"><span class="lab-id">实验 08</span><span class="lab-title">五道题，测测你会不会中招</span></div>
     <div class="lab-body">
       <div id="quizBox"></div>

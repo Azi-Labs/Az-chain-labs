@@ -9,12 +9,12 @@
 <meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <script src="https://azi36.com/assets/hit.js" data-site="chain" defer></script>
-<link rel="stylesheet" href="../assets/style.css?v=5">
+<link rel="stylesheet" href="../assets/style.css?v=6">
 <link rel="icon" href="../assets/favicon.svg">
-<script src="../assets/site.js?v=5" defer></script>
-<script src="../assets/glossary.js?v=5" defer></script>
-<script src="../assets/labs.js?v=5" defer></script>
-<script src="../assets/shell.js?v=5" defer></script>
+<script src="../assets/site.js?v=6" defer></script>
+<script src="../assets/glossary.js?v=6" defer></script>
+<script src="../assets/labs.js?v=6" defer></script>
+<script src="../assets/shell.js?v=6" defer></script>
 <script src="02-advanced.js?v=3" defer></script>
 </head>
 <body data-unit="L2" data-base="../" class="ch-l2">
@@ -53,7 +53,7 @@
     <p>这就是轻节点（SPV）的全部秘密：手机钱包不存储整条链，只存所有区块头，然后向全节点要一条<span class="kw">默克尔证明</span>，自己算一遍，看能不能算回那个根。算得回来，说明这笔交易确实在这个区块里，而且提供证明的那个节点没法骗你。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-01">
     <div class="lab-head"><span class="lab-id">实验 01</span><span class="lab-title">亲手走一条默克尔证明</span></div>
     <div class="lab-body">
       <p class="lab-note">下面是 8 笔交易构成的一棵真树（真的 SHA-256）。<b>点任意一片叶子</b>，看它到根的路径，以及验证它需要哪几个兄弟哈希。</p>
@@ -79,7 +79,7 @@
     <p>以太坊记的是“地址 → 余额”的映射，转账就是一边减一边加，跟银行账户一样直观。代价是每笔交易必须带一个递增的 <code>nonce</code> 来防重放，而且天然是串行的。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-02">
     <div class="lab-head"><span class="lab-id">实验 02</span><span class="lab-title">同一笔转账，两种模型下发生了什么</span></div>
     <div class="lab-body">
       <div class="grid2">
@@ -130,7 +130,7 @@
     <div class="tip"><b>BNB Chain 用的是第三种：PoSA（权益证明 + 权威证明）。</b>它不是上面两者中的任何一个，值得单独记一下——<b>45 个活跃验证者</b>（21 个 Cabinet + 24 个 Candidate），每个 epoch 从中选出 21 个负责出块，每天 00:00 UTC 按质押量重新选举。出块时间 <b>0.45 秒</b>，<b>2 个区块（约 1 秒）即达成最终性</b>。<br>代价是很清楚的：<b>验证者只有几十个，去中心化程度远低于以太坊的近 90 万个验证者</b>；换来的是速度和几乎为零的手续费。这是一个明确的权衡，不是一个优劣问题——但你应该知道自己在用哪一边。<br>下面这个实验模拟的是<b>以太坊的</b>验证者经济（32 ETH 门槛那一套），BNB Chain 上普通人参与质押走的是 Lista 这类流动性质押协议，机制不同。</div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-03">
     <div class="lab-head"><span class="lab-id">实验 03</span><span class="lab-title">当一次以太坊验证者：奖励、离线与罚没</span></div>
     <div class="lab-body">
       <div class="grid2">
@@ -152,7 +152,7 @@
     <p class="lead">以太坊虚拟机（EVM）是一台<span class="kw">栈机</span>：没有寄存器，所有运算都在一个栈上做。每一条指令都有明码标价的 gas，执行前先扣，扣完就中止回滚。gas 不是手续费的别名，它是<b>计量单位</b>——手续费 = gas 用量 × gas 单价。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-04">
     <div class="lab-head"><span class="lab-id">实验 04</span><span class="lab-title">单步执行一段 EVM 字节码</span></div>
     <div class="lab-body">
       <p class="lab-note">这段程序做的事情是：<code>(2 + 3) × 4</code>，然后把结果存进内存。点“下一步”一条条走，右边是栈的实时状态。</p>
@@ -199,7 +199,7 @@
     <p>你拿 ETH 换 USDC，就是往池子里加 ETH（x 增大）、取走 USDC（y 减小），乘积保持不变。x 越大 y 就得越小，于是<b>你换得越多，单价越差</b>——这就是滑点，它不是手续费，是这条曲线的必然结果。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-05">
     <div class="lab-head"><span class="lab-id">实验 05</span><span class="lab-title">在一个真的恒定乘积池里换一笔</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -234,7 +234,7 @@
     <p>注意这个式子里<b>没有时间</b>——它跟你存多久无关，只跟“现在的价格比是多少”有关。也正因为如此，“无常”这个译名有点骗人：只要价格没回到起点，损失就是实打实的；一旦你撤出流动性，它就永久兑现了。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-06">
     <div class="lab-head"><span class="lab-id">实验 06</span><span class="lab-title">无常损失曲线，以及手续费能不能补回来</span></div>
     <div class="lab-body">
       <div class="grid2">
@@ -262,7 +262,7 @@
     <div class="fml">健康因子 = (抵押品价值 × 清算阈值) / 借出价值　　　&lt; 1 即可被清算</div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-07">
     <div class="lab-head"><span class="lab-id">实验 07</span><span class="lab-title">把自己推到清算线上</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -337,7 +337,7 @@
     <p>Permit2 现在已经是主流 DEX（Uniswap、1inch、CoW Swap、0x，<b>以及 BNB Chain 上的 PancakeSwap</b>）的默认机制——它的合约在以太坊、BSC、Arbitrum、Base、opBNB 等链上<b>用的是同一个地址</b>，机构托管方也已把它接进策略引擎。它是<b>实质性的进步</b>：强制过期这一条，直接干掉了“无限额度长期沉睡”这个历史最大坑。但它没有、也不可能解决签名钓鱼——你在假网站上签出的 permit 一样有效。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-08">
     <div class="lab-head"><span class="lab-id">实验 08</span><span class="lab-title">给你的授权算个爆炸半径</span></div>
     <div class="lab-body">
       <div class="grid2">
@@ -369,7 +369,7 @@
     <p>下面并排放两个 Permit 签名请求。它们长得几乎一模一样，其中一个会让你倾家荡产。点每一行看解释。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-09">
     <div class="lab-head"><span class="lab-id">实验 09</span><span class="lab-title">这两个签名，哪个是陷阱</span></div>
     <div class="lab-body">
       <div class="row"><button class="ghost on" id="sigA">签名 A</button><button class="ghost" id="sigB">签名 B</button><span class="lab-note" id="sigTag"></span></div>
@@ -403,7 +403,7 @@
   </table>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-10">
     <div class="lab-head"><span class="lab-id">实验 10</span><span class="lab-title">地址投毒识别演练</span></div>
     <div class="lab-body">
       <p class="lab-note">上面是你要转账的<b>正确地址</b>。下面两个里有一个是它，另一个是投毒地址。<b>10 秒内</b>选出正确的那个——这就是你实际转账时的心理状态。</p>
@@ -431,7 +431,7 @@
     <div class="tip"><b>先决定在哪条链上练。</b>本课以 <b>BNB Chain 测试网</b>为主：Chain ID <code>97</code>，代币叫 <b>tBNB</b>，官方 RPC <code>https://bsc-testnet-dataseed.bnbchain.org</code>。好处是出块 0.45 秒、几乎不用等，而且和主网用的是同一套工具（BscScan、PancakeSwap 都有测试网版本）。<br><b>如果你想练以太坊那一侧</b>，用 <b>Sepolia</b>（Chain ID <code>11155111</code>）。两个注意点：<b>Holesky 已经在 2025 年 9 月停用</b>，网上很多老教程还在教它，跟着做只会白折腾；<b>Sepolia 自己的退役也已排上日程</b>（第三方资料给的目标是 2026 年 9 月底，官方尚未确认），而继任测试网截至 2026 年 8 月仍未定名、未上线、没有 Chain ID。只有要跑验证者、测质押时才用 <b>Hoodi</b>（Chain ID <code>560048</code>）。顺带澄清一个易混点：8 月上线的 Platåberget <b>不是</b> Sepolia 的继任者，它是 Glamsterdam 升级专用的短期测试网。</div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-11">
     <div class="lab-head"><span class="lab-id">实验 11</span><span class="lab-title">十一步跟做清单</span></div>
     <div class="lab-body">
       <div class="ck" id="ckBox"></div>
@@ -518,7 +518,7 @@
     </div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-12">
     <div class="lab-head"><span class="lab-id">实验 12</span><span class="lab-title">偷光这座桥要花多少钱</span></div>
     <div class="lab-body">
       <p class="lab-note">选一种作证模型，拨它的参数，看「攻击成本」和「桥里锁着的钱」哪个大。<b>安全边际 &lt; 1 的桥，理论上偷它是赚钱的。</b>这里的成本是下限估计——真实攻击者通常比模型里更便宜地得手（社工、供应链、代码缺陷）。</p>
@@ -601,7 +601,7 @@
     </div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-13">
     <div class="lab-head"><span class="lab-id">实验 13</span><span class="lab-title">一份授权元组，之后每笔入账去了哪</span></div>
     <div class="lab-body">
       <p class="lab-note">左边是你即将签的授权元组，右边是签完之后发生的事。换一下「委托给谁」和「chain_id」，然后点几次「模拟收到转账」。最后试试撤销。</p>
@@ -699,7 +699,7 @@
     </div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-14">
     <div class="lab-head"><span class="lab-id">实验 14</span><span class="lab-title">把 L2 的需求拨过目标位，看 blob 价格怎么爆</span></div>
     <div class="lab-body">
       <p class="lab-note">模拟 400 个区块。拨「平均每块 blob 需求」：低于目标时价格贴地，高于目标时按指数上涨。预设可以切到假想的 BPO3 看参数怎么影响斜率。</p>
@@ -774,7 +774,7 @@
     </div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-15">
     <div class="lab-head"><span class="lab-id">实验 15</span><span class="lab-title">当一次色盲验证者</span></div>
     <div class="lab-body">
       <p class="lab-note">你是色盲的验证者。先决定证明者是「真能分辨」还是「在猜」（现实里你当然不知道——这里是上帝视角），然后一轮一轮问。看作弊者能撑几轮。</p>

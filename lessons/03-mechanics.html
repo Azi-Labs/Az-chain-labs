@@ -9,12 +9,12 @@
 <meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <script src="https://azi36.com/assets/hit.js" data-site="chain" defer></script>
-<link rel="stylesheet" href="../assets/style.css?v=5">
+<link rel="stylesheet" href="../assets/style.css?v=6">
 <link rel="icon" href="../assets/favicon.svg">
-<script src="../assets/site.js?v=5" defer></script>
-<script src="../assets/glossary.js?v=5" defer></script>
-<script src="../assets/labs.js?v=5" defer></script>
-<script src="../assets/shell.js?v=5" defer></script>
+<script src="../assets/site.js?v=6" defer></script>
+<script src="../assets/glossary.js?v=6" defer></script>
+<script src="../assets/labs.js?v=6" defer></script>
+<script src="../assets/shell.js?v=6" defer></script>
 <script src="03-mechanics.js?v=3" defer></script>
 </head>
 <body data-unit="L3" data-base="../" class="ch-l3">
@@ -102,7 +102,7 @@
     <p>会被打包的：<code>bool</code>(1)、<code>uint8..uint248</code>、<code>address</code>(20)、<code>bytes1..31</code>、小 <code>enum</code>(1)。<b>不会</b>与前后共槽的：<code>uint256</code>/<code>bytes32</code>（自己就占满）、<code>struct</code>、数组、<code>mapping</code>。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-01">
     <div class="lab-head"><span class="lab-id">实验 01</span><span class="lab-title">调一下变量顺序，看它占几个槽</span></div>
     <div class="lab-body">
       <p class="lab-note">用上下箭头调整声明顺序，右边实时算出布局。默认这组是<b>最差顺序</b>，试着把两个 <code>uint128</code> 排到一起。</p>
@@ -154,7 +154,7 @@
     <div class="warn"><b><code>name()</code>、<code>symbol()</code>、<code>decimals()</code> 是可选的</b>，标准原文明确写着「其他合约不得预期这些值存在」。所以「这个币在钱包里显示成 USDT」<b>完全说明不了任何问题</b>——任何人都能部署一个 symbol 是 USDT 的合约，那只是一个字符串。这就是假代币的全部技术含量。</div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-02">
     <div class="lab-head"><span class="lab-id">实验 02</span><span class="lab-title">一个能跑的 BEP-20 状态机</span></div>
     <div class="lab-body">
       <p class="lab-note">下面是一份真实实现的行为。执行操作，看两张表怎么变、以及会 emit 出什么事件。注意 <code>transferFrom</code> 会<b>同时</b>动余额表和额度表。</p>
@@ -195,7 +195,7 @@
     </ul>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-03">
     <div class="lab-head"><span class="lab-id">实验 03</span><span class="lab-title">手动解一条 Transfer 日志</span></div>
     <div class="lab-body">
       <p class="lab-note">这是一条真实格式的 BEP-20 转账日志（格式与以太坊上的 ERC-20 完全相同）。点每一行看它是什么。</p>
@@ -218,7 +218,7 @@
     <p>官方表述里最关键的是最后半句：外部调用必须发生在<b>所有计划中的状态变更都已经写入存储之后</b>。不是「写完大部分」，是全部。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-04">
     <div class="lab-head"><span class="lab-id">实验 04</span><span class="lab-title">对一个金库发起重入</span></div>
     <div class="lab-body">
       <div class="row">
@@ -263,7 +263,7 @@
     </ol>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-05">
     <div class="lab-head"><span class="lab-id">实验 05</span><span class="lab-title">用闪电贷把一个池子打偏</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -307,7 +307,7 @@
     <p><b>为什么要减 1？</b>因为 <code>keccak256(某个已知字符串)</code> 的原像是已知的，理论上可以被构造出来撞上；<b>减 1 之后的这个值没有已知原像</b>，任何 Solidity 变量（槽号是 0、1、2… 或某个 keccak 输出）都不可能落在这里。这就是「非结构化存储」的核心思想。</p>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-06">
     <div class="lab-head"><span class="lab-id">实验 06</span><span class="lab-title">在升级里插一个变量，看后面全部错位</span></div>
     <div class="lab-body">
       <p class="lab-note">左边是 V1 的存储布局，右边是 V2。<b>在 V2 中间插入一个新变量</b>，看看升级之后旧数据会被读成什么。</p>
@@ -374,7 +374,7 @@
   </table>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-07">
     <div class="lab-head"><span class="lab-id">实验 07</span><span class="lab-title">对一个蜜罐合约买入，然后试着卖出</span></div>
     <div class="lab-body">
       <div class="row">
@@ -457,7 +457,7 @@
   <div class="prose">
     <p class="lead">第二课讲了 AMM 的滑点来自那条曲线。中心化交易所没有曲线，只有一叠<b>挂单</b>。你下一张市价单，交易所从最优价开始一档一档往下吃，直到数量吃满。<b>成交价不是盘口那个数字，是被吃掉的所有档位的加权平均。</b></p>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-08">
     <div class="lab-head"><span class="lab-id">实验 08</span><span class="lab-title">下一张市价单，看它吃穿多少</span></div>
     <div class="lab-body">
       <div class="grid2">
@@ -495,7 +495,7 @@ P̄  = 结算周期内溢价指数的时间加权均值
 N   = 结算周期小时数（默认 8）</div>
     <p><b>注意「冲击买价 / 冲击卖价」不是盘口价</b>，而是拿一笔固定名义金额去吃盘口所得到的<b>平均成交价</b>——这样费率反映的是真实可成交的溢价，而不是一手挂单就能操纵的数字。</p>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-09">
     <div class="lab-head"><span class="lab-id">实验 09</span><span class="lab-title">资金费率是怎么算出来的，以及为什么它总显示 0.0100%</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -538,7 +538,7 @@ N   = 结算周期小时数（默认 8）</div>
 多头清算价 = 开仓价 × (1 − 1/杠杆) / (1 − 维持保证金率)
 空头清算价 = 开仓价 × (1 + 1/杠杆) / (1 + 维持保证金率)</div>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-10">
     <div class="lab-head"><span class="lab-id">实验 10</span><span class="lab-title">杠杆到底给你留了多少容错</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -575,7 +575,7 @@ N   = 结算周期小时数（默认 8）</div>
     <div class="fml">价格下跌 → 触及某个杠杆档的清算线 → 强平单以市价卖出
    → 吃穿订单簿深度 → 价格进一步下跌 → 触及下一档清算线 → ……</div>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-11">
     <div class="lab-head"><span class="lab-id">实验 11</span><span class="lab-title">点火，看它自己烧下去</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -624,7 +624,7 @@ N   = 结算周期小时数（默认 8）</div>
 相对标的的衰减因子 = exp( −(β² − β)·σ²·t / 2 )
 （β=1 时为 0，无衰减；β=−1 做空同样有衰减）</div>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-12">
     <div class="lab-head"><span class="lab-id">实验 12</span><span class="lab-title">杠杆衰减：标的回到原点，你还剩多少</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -653,7 +653,7 @@ f* = (μ − r) / σ²                  ← 使 g 最大的仓位
 g(2f*) = r   ← 下注到 2 倍凯利，你承担了全部波动，
                长期增长率却恰好等于无风险利率。超过 2f*，增长率为负。</div>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-13">
     <div class="lab-head"><span class="lab-id">实验 13</span><span class="lab-title">凯利上限与破产概率</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -674,7 +674,7 @@ g(2f*) = r   ← 下注到 2 倍凯利，你承担了全部波动，
       <div class="warn"><b>用 BTC 的典型参数算一遍：</b>假设超额收益 30%/年、波动率 80%/年，则 f* = 0.30/0.64 ≈ <b>0.47</b>——凯利建议的最优仓位是<b>不到半仓</b>。而 2f* ≈ 0.94，意味着<b>满仓现货已经逼近长期增长率归零的边界</b>，任何形式的杠杆做多在这组参数下都是数学上的负增长。<br>这个结论对不对，取决于你输入的 μ 和 σ 对不对——而这正是重点：<b>决定合理杠杆的是波动率，不是你的信心。</b></div>
     </div>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-14">
     <div class="lab-head"><span class="lab-id">实验 14</span><span class="lab-title">蒙特卡洛：跑 2000 条路径，数数几条爆了</span></div>
     <div class="lab-body">
       <p class="lab-note">用上面的参数模拟 2000 条价格路径，统计其中有多少条在期限内跌破了爆仓线。<b>右边同时给出理论闭式解</b>——两者应该对得上，这也是检验模拟没写错的办法。</p>
@@ -748,7 +748,7 @@ g(2f*) = r   ← 下注到 2 倍凯利，你承担了全部波动，
     <h4>TVL：那个被引用最多、也最容易造假的数字</h4>
     <p>TVL 的定义很朴素：锁在协议合约里的代币价值。问题全在「怎么数」。</p>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-15">
     <div class="lab-head"><span class="lab-id">实验 15</span><span class="lab-title">1 个 BNB 能刷出多少 TVL</span></div>
     <div class="lab-body">
       <p class="lab-note">循环质押（looping）：存进去 → 借出来 → 再存进去 → 再借出来……本金一分没多，账面存款却在滚。下面用 Venus 这类借贷协议的参数举例。</p>
@@ -782,7 +782,7 @@ g(2f*) = r   ← 下注到 2 倍凯利，你承担了全部波动，
     <h4>洗盘交易：自己跟自己买</h4>
     <p>识别方法的核心是在「地址 → 地址」的转移图里找<b>闭环</b>：A→B→C→A 意味着资产绕了一圈回到起点，这在正常交易里没有理由发生。学术上用的是强连通分量分析。</p>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-16">
     <div class="lab-head"><span class="lab-id">实验 16</span><span class="lab-title">在转账图里找出刷量的那一组</span></div>
     <div class="lab-body">
       <p class="lab-note">下面是一小段转账记录。<b>点出你认为在刷量的那些地址</b>——提示：找闭环。</p>
@@ -825,7 +825,7 @@ FDV     = 价格 × 总量（或最大供应量）
     <p><b>为什么低流通高 FDV 危险：</b>价格是由极薄的流通盘决定的，而 FDV 是拿这个价格乘以全部供应量算出来的。<b>如果流通比例只有 5%，那么等全部解锁完成时，要维持同样的 FDV，市场需要吸收 20 倍于当前流通盘的卖压。</b>这不是「会不会跌」的问题，是「需要多少新增资金才能不跌」的问题。</p>
     <div class="warn"><b>口径陷阱：</b>FDV 的分母用「最大供应量」还是「总供应量」，各家数据源不一致；对<b>无上限增发</b>的代币，FDV 这个概念本身就失效；对有销毁机制的代币，FDV 会持续下修。<b>同一个币在两家网站上 FDV 不一样是常态，不是谁算错了。</b></div>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-17">
     <div class="lab-head"><span class="lab-id">实验 17</span><span class="lab-title">解锁曲线与抛压</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -881,7 +881,7 @@ FDV     = 价格 × 总量（或最大供应量）
     </tbody>
   </table>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-18">
     <div class="lab-head"><span class="lab-id">实验 18</span><span class="lab-title">算一算这笔获客成本</span></div>
     <div class="lab-body">
       <div class="grid3">
@@ -907,7 +907,7 @@ FDV     = 价格 × 总量（或最大供应量）
       <li><b>中本聪系数</b>：<b>需要多少个最大的持有者串通，才能达到控制阈值</b>（通常取 50% 或提案通过线）。这个数字最有信息量——如果答案是 4，那「去中心化」就只是个词。</li>
     </ul>
   </div>
-  <div class="lab">
+  <div class="lab" id="lab-19">
     <div class="lab-head"><span class="lab-id">实验 19</span><span class="lab-title">中本聪系数：几个人就能说了算</span></div>
     <div class="lab-body">
       <p class="lab-note">调整持币分布的集中程度（幂律指数越小越集中），看三个指标怎么变。</p>
@@ -946,7 +946,7 @@ FDV     = 价格 × 总量（或最大供应量）
     </div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-20">
     <div class="lab-head"><span class="lab-id">实验 20</span><span class="lab-title">把你的滑点容忍度喂给三明治机器人</span></div>
     <div class="lab-body">
       <p class="lab-note">一个真实的恒定乘积池（第二课第 05 章的公式，手续费 0.25%）。你用 USDT 买 BNB，攻击者看到后计算<b>恰好把你推到滑点上限</b>的抢跑量。拖动滑点容忍度，看它的利润怎么变；再把通道切到私有，看条件 ① 消失后发生什么。</p>
@@ -1029,7 +1029,7 @@ FDV     = 价格 × 总量（或最大供应量）
     </div>
   </div>
 
-  <div class="lab">
+  <div class="lab" id="lab-21">
     <div class="lab-head"><span class="lab-id">实验 21</span><span class="lab-title">给一枚稳定币施压 30 天</span></div>
     <div class="lab-body">
       <p class="lab-note">选一种机制，拨它的关键变量，看二级市场价格怎么走、在第几天跌破 0.98。三种机制共用同一个「每日赎回压力」滑杆——对照的意义就在于：同样的压力，三种机制断在不同的地方。</p>
