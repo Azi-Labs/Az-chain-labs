@@ -3,7 +3,7 @@
 四个页面、44 个可以自己动手拨参数的交互实验，把区块链和加密市场里那些常被含糊带过的机制**拆开摊在浏览器里**。
 纯静态、零依赖、不联网，`git clone` 之后双击 `index.html` 就能看。
 
-在线版：<https://azi36.github.io/Az-chain-labs/>
+在线版：<https://azi-labs.github.io/Az-chain-labs/>
 
 ---
 
