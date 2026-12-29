@@ -3,19 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Az-chain-labs · 链上实验室</title>
+<title>链上实验室 · 44 个交互实验 | Az-chain</title>
+<link rel="canonical" href="https://chain.azi36.com/">
 <meta name="description" content="通过 44 个交互实验学习链上机制。以 BNB Chain 为主线，三门课程和一份教学看板都在浏览器里运行。">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <script src="https://azi36.com/assets/hit.js" data-site="chain" defer></script>
-<link rel="stylesheet" href="assets/style.css?v=7">
-<link rel="icon" href="assets/favicon.svg?v=7">
-<script src="assets/site.js?v=7" defer></script>
-<script src="assets/glossary.js?v=7" defer></script>
-<script src="assets/labs.js?v=7" defer></script>
-<script src="assets/shell.js?v=7" defer></script>
-<script src="assets/home.js?v=7" defer></script>
+<link rel="stylesheet" href="assets/style.css?v=8">
+<link rel="icon" href="assets/favicon.svg?v=8">
+<script src="assets/site.js?v=8" defer></script>
+<script src="assets/glossary.js?v=8" defer></script>
+<script src="assets/labs.js?v=8" defer></script>
+<script src="assets/shell.js?v=8" defer></script>
+<script src="assets/home.js?v=8" defer></script>
 </head>
 <body data-unit="" data-base="" class="home">
 
@@ -24,56 +25,70 @@
 
 <header class="lab-intro">
   <div class="lab-copy">
-    <div class="lab-caption">AZ-CHAIN LABS</div>
-    <h1><span>链上</span>实验室</h1>
-    <p>从一笔转账到一条链。以 BNB Chain 为主线，动手改数据、调参数，观察每一步怎么发生。</p>
+    <div class="lab-caption">AZ-CHAIN <span>/</span> 交互课程</div>
+    <h1>链上<span>实验室</span></h1>
+    <p>一笔转账发出后，谁把它写进了账本？<br>从第一个区块开始，在浏览器里动手找答案。</p>
     <div class="lab-actions">
       <a href="lessons/01-basics.html" id="startUnit">开始第一课 <span aria-hidden="true">→</span></a>
       <button type="button" id="findLab">挑选实验</button>
     </div>
-    <div class="lab-info">44 个交互实验 <span>·</span> 52 个章节 <span>·</span> 浏览器本地运行</div>
+    <div class="lab-info">3 门课 <span>·</span> 44 个交互实验 <span>·</span> 进度保存在本机</div>
   </div>
-  <a class="block-model" href="lessons/01-basics.html#lab-02" aria-label="试做实验，改写一个区块">
-    <div class="board" aria-hidden="true">
-      <div class="assembly">
-        <div class="wiring">
-          <svg viewBox="0 0 600 600" fill="none" stroke="currentColor">
-            <defs>
-              <g id="traces">
-                <path d="M248 260V160L184 96V24m80 240V126L239 101V58m42 206V28m18 236V116l50-50V35m-29 229V148l77-77V48m-57 216v-98l98-98"/>
-                <g fill="currentColor">
-                  <circle cx="239" cy="58" r="4"/><circle cx="184" cy="24" r="5"/>
-                  <circle cx="397" cy="48" r="4"/><circle cx="281" cy="28" r="4"/>
-                  <circle cx="438" cy="68" r="6"/>
-                </g>
-                <path class="signal" d="M299 216V116l50-50V35M248 260V160L184 96V24" stroke-width="3"/>
-              </g>
-            </defs>
-            <use href="#traces"/><use href="#traces" transform="rotate(90 300 300)"/>
-            <use href="#traces" transform="rotate(180 300 300)"/><use href="#traces" transform="rotate(270 300 300)"/>
-          </svg>
-        </div>
-        <div class="block base">
-          <div class="surface"></div>
-          <div class="edge edge-a"></div><div class="edge edge-b"></div>
-        </div>
-        <div class="block core">
-          <div class="surface"></div>
-          <div class="edge edge-a"></div><div class="edge edge-b"></div>
-        </div>
-        <div class="block lid">
-          <div class="surface">
-            <svg width="62%" height="62%" fill="currentColor" viewBox="0 0 100 100">
-              <rect x="36" y="36" width="28" height="28" rx="3"/>
-              <path d="M10 48V10H48V22H22V48ZM52 10H90V48H78V22H52ZM10 52H22V78H48V90H10ZM90 52V90H52V78H78V52Z"/>
-            </svg>
-          </div>
-          <div class="edge edge-a"></div><div class="edge edge-b"></div>
-        </div>
-      </div>
+
+  <div class="journey" aria-label="一笔转账的三个阶段" role="group">
+    <svg viewBox="0 0 540 307" class="ledger" aria-hidden="true" fill="none">
+      <defs>
+        <pattern id="mesh" width="72" height="36" patternUnits="userSpaceOnUse">
+          <path d="M0 0L72 36M72 0L0 36" stroke="currentColor" stroke-width=".65" opacity=".22"/>
+        </pattern>
+        <linearGradient id="topFace" x2=".66" y2="1">
+          <stop stop-color="white" stop-opacity=".8"/><stop offset="1" stop-color="white" stop-opacity=".08"/>
+        </linearGradient>
+        <linearGradient id="leftFace" x2=".23" y2="1">
+          <stop stop-color="white" stop-opacity=".24"/><stop offset="1" stop-color="#1926a9" stop-opacity=".48"/>
+        </linearGradient>
+        <linearGradient id="rightFace" x2="1" y2=".55">
+          <stop stop-color="#0c1f99" stop-opacity=".62"/><stop offset="1" stop-color="#3420b6" stop-opacity=".17"/>
+        </linearGradient>
+        <g id="cube" stroke-linejoin="round">
+          <path fill="currentColor" d="M-62-8Q-62-16-53-21L-9-44Q0-49 9-44L53-21Q62-16 62-8V47Q62 56 53 61L9 84Q0 89-9 84L-53 61Q-62 56-62 47Z"/>
+          <g stroke="#fff" stroke-opacity=".77" stroke-width="1.6">
+            <path fill="url(#leftFace)" d="M-62-11L0 22V86Q-4 86-9 84L-53 61Q-62 56-62 47Z"/>
+            <path fill="url(#rightFace)" d="M62-11L0 22V86Q4 86 9 84L53 61Q62 56 62 47Z"/>
+            <path fill="url(#topFace)" d="M-56-9Q-66-15-53-21L-9-44Q0-49 9-44L53-21Q66-15 56-9L9 16Q0 21-9 16Z"/>
+          </g>
+          <path d="M-58 36V45Q-58 52-51 56L-36 64M7 80L52 56Q58 53 58 47" stroke="#fff" stroke-opacity=".42" stroke-width="2"/>
+        </g>
+      </defs>
+      <rect width="540" height="307" fill="url(#mesh)" class="mesh"/>
+      <path d="M0 252L104 200L270 117L436 200L540 252" stroke="currentColor" stroke-opacity=".5" stroke-width="2" stroke-dasharray="5 5"/>
+      <path d="M104 200L270 117L436 200" stroke="currentColor" stroke-width="3" class="flow"/>
+      <g transform="translate(104,151)" color="#00bcd8">
+        <g class="node">
+          <use href="#cube"/>
+          <path d="M-23-14L28-27L7-3L-1-14L-23-14ZM-1-14L28-27" stroke="white" stroke-width="3.5" stroke-linejoin="round"/>
+        </g>
+      </g>
+      <g transform="translate(270,68)" color="#3477ff">
+        <g class="node">
+          <use href="#cube"/>
+          <path d="M-22-18L0-29L22-18L0-7ZM-22-11L0 0L22-11" stroke="white" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+        </g>
+      </g>
+      <g transform="translate(436,151)" color="#9965ff">
+        <g class="node">
+          <use href="#cube"/>
+          <path d="M-18-16L-2-8L21-24" stroke="white" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+        </g>
+      </g>
+    </svg>
+    <div class="stages">
+      <button type="button" aria-pressed="true"><span>01</span> 广播</button>
+      <button type="button" aria-pressed="false"><span>02</span> 打包</button>
+      <button type="button" aria-pressed="false"><span>03</span> 确认</button>
     </div>
-    <span class="block-link">试一试 · 改写一个区块 <b aria-hidden="true">↗</b></span>
-  </a>
+    <p class="stage-note" aria-live="polite">钱包把签过名的交易发给网络，等待被选入区块。</p>
+  </div>
 </header>
 
 <section class="home-prog" id="homeProg" hidden>
@@ -86,30 +101,37 @@
   <p class="lab-note" id="hpNext"></p>
 </section>
 
-<div class="path-title"><h2>学习路径</h2><span>内容核对至 <span data-reviewed>2026-08-22</span></span></div>
+<div class="path-title">
+  <h2>学习路径</h2>
+  <a href="lessons/01-basics.html#lab-02">先试一次 · 改写区块 <span aria-hidden="true">↗</span></a>
+</div>
 <section class="path" id="pathCards" aria-label="选择课程或看板"></section>
 
-<section class="home-sec">
-  <h2>如何学习</h2>
-  <div class="steps">
-    <div class="step"><span class="sn">01</span><div><b>按顺序读</b><p>第一课假设你完全没有基础；第二课假设你读完了第一课；第三课假设你读完了第二课。跳着读也行，但正文里的交叉引用会告诉你缺了哪一块。</p></div></div>
-    <div class="step"><span class="sn">02</span><div><b>每个实验都动手拨一遍</b><p>光看结论没有意义。滑杆拖到极端值、把参数调成离谱的数字，看它什么时候崩——这才是这套材料想教的东西。做完点「标记完成」，进度会记在这台设备上。</p></div></div>
-    <div class="step"><span class="sn">03</span><div><b>用搜索跳转</b><p>按 <kbd>⌘K</kbd> 或 <kbd>/</kbd> 打开搜索，直接搜章节名或实验名。正文里带虚线下划线的术语，鼠标悬停就出解释；虚线边框的「深入」按钮点开是弹窗，讲更底层的东西，跳过不影响进度。</p></div></div>
-    <div class="step"><span class="sn">04</span><div><b>看板要换成真数据</b><p>在线看板用的是内置的可复现演示数据。想看真实行情，在 <code>dashboard/</code> 目录跑 <code>python3 build_dashboard.py</code>，同一个页面会用真实数据重新生成。</p></div></div>
+<section class="course-notes" aria-labelledby="courseNews">
+  <h2 id="courseNews">课程手记</h2>
+  <div>
+    <h3>已经开放</h3>
+    <p>三门课和一份教学看板共 52 章。试试<a href="lessons/02-advanced.html#lab-04">单步执行一段程序</a>，或到<a href="dashboard/indicator-lab.html#s2">看板</a>拖动参数，观察图形怎么变。</p>
+  </div>
+  <div>
+    <h3>下一步设想</h3>
+    <p>把不同章节的实验串起来，沿着一笔转账，从发出一路追到查账。<a href="https://github.com/Azi-Labs/Az-chain-labs/issues">你想先弄懂什么？</a></p>
   </div>
 </section>
 
-<section class="home-sec">
-  <h2>内容说明</h2>
-  <div class="prose">
-    <div class="tip"><b>关于「以 BNB Chain 为主线」。</b>凡是能落到具体链上的例子——区块浏览器、DEX、借贷协议、真实攻击案例、测试网参数——一律用 BNB Chain 的版本。少数机制在 BNB Chain 上没有对应物（以太坊的 Rollup 分级、32 ETH 质押门槛），则保留以太坊的版本<b>并在文中明确标注</b>，不混为一谈。</div>
-    <div class="warn"><b>免责声明。</b>本站内容仅用于技术教育，<b>不构成任何投资建议</b>，不推荐任何币种、平台或策略，也不预测价格。页面中的「因子策略」等模型只是演示方法论的玩具，其表现没有任何现实意义。加密资产波动极大，<b>本金完全亏损是真实且常见的结果</b>；在不同法域下参与交易的合法性差异很大，请先读第一课第 08 章，并以当地最新官方文件与专业意见为准。</div>
-    <p class="note"><b>时效性。</b>内容事实核对到 <span data-reviewed="cn">2026 年 8 月 22 日</span>。这个领域半年就会变一次样，且不同数据源口径常有出入——文中凡是有口径分歧或无法核实的地方都已明确标注。请把每一个数字当成「需要自己复核一遍」的起点，而不是终点。</p>
-  </div>
-</section>
+<details class="study">
+  <summary>怎么查找实验和接着读？</summary>
+  <p>按 <kbd>/</kbd> 搜章节或实验。做完点「标记完成」，再用同一浏览器回来，首页会显示上次读到的章节和下一个实验。清除站点数据也会清除进度。</p>
+</details>
+<details class="study">
+  <summary>课程范围与数据来源</summary>
+  <p>课程以 BNB Chain 为主线，涉及其他网络时会指明出处。内容核对至 <span data-reviewed="cn">2026 年 8 月 22 日</span>。请按原始来源复核有时效的数据。</p>
+  <p>在线看板使用固定的教学数据。想了解如何在本地生成看板，可读<a href="https://github.com/Azi-Labs/Az-chain-labs#真实数据版看板">构建说明</a>。</p>
+</details>
 
 <footer class="foot">
-  <p>全站为纯静态页面，无构建步骤、无外部依赖，可直接双击打开或部署为静态站点。设计语言与 <a href="https://azi36.com" target="_blank" rel="noopener">azi36.com</a> 主站保持一致。</p>
+  <p>仅供技术学习。实验使用示例数据，不构成投资建议。</p>
+  <nav aria-label="相关链接"><a href="https://github.com/Azi-Labs/Az-chain-labs">源代码</a><a href="https://github.com/Azi-Labs">Azi Labs</a><a href="https://azi36.com/">Azi36</a></nav>
 </footer>
 
 </main>

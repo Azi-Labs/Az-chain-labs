@@ -1,4 +1,4 @@
-/* 首页：课程卡片 + 跨页总进度 */
+/* 首页：转账示意、课程路径与跨页进度 */
 (function (w, d) {
   'use strict';
   var SITE = w.SITE || { units: [] };
@@ -6,24 +6,49 @@
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
 
+  function journey() {
+    var buttons = d.querySelectorAll('.stages button');
+    var note = d.querySelector('.stage-note');
+    var notes = [
+      note.textContent,
+      '出块者挑选待处理的交易，把这笔转账写进新区块。',
+      '新区块被接受。后面的区块接上来，确认数随之增加。'
+    ];
+    var nodes = d.querySelectorAll('.ledger .node');
+    function choose(i) {
+      buttons.forEach(function (button, n) {
+        button.setAttribute('aria-pressed', String(n === i));
+        nodes[n].classList.toggle('active', n === i);
+      });
+      note.textContent = notes[i];
+    }
+    buttons.forEach(function (button, i) {
+      button.addEventListener('click', function () { choose(i); });
+      nodes[i].addEventListener('click', function () { choose(i); });
+    });
+    choose(0);
+  }
+
   function cards() {
     var box = d.getElementById('pathCards');
     if (!box) return;
+    var questions = {
+      L1: '转账之后，怎样查到这笔记录？',
+      L2: '一行合约代码是怎样执行的？',
+      L3: '同一笔转账，能在链上留下哪些线索？',
+      LAB: '换一段时间，图上的线为什么变了？'
+    };
     box.innerHTML = SITE.units.map(function (u, i) {
       var done = A ? A.labsDone(u.code) : 0;
       var tot = u.labCount || 0;
-      var pctv = tot ? Math.round(done / tot * 100) : 0;
-      var chs = (u.chapters || []).length;
+      var details = [u.chapters.length + ' 章', tot ? tot + ' 个实验' : '教学数据', '约 ' + u.mins + ' 分钟'];
       return '<a class="pcard" href="' + u.path + '" style="--u:var(--u-' + u.code + ',var(--brand))">' +
-        '<div class="pc-top"><span class="pc-i">' + String(i + 1).padStart(2, '0') + '</span>' +
-        '<span class="pc-sub">' + esc(u.sub) + '</span>' +
-        (tot ? '<span class="pc-pct' + (pctv === 100 ? ' full' : '') + '">' + (done ? done + '/' + tot : '') + '</span>' : '') +
-        '</div>' +
-        '<h3>' + esc(u.title) + '</h3>' +
-        '<p>' + esc(u.desc.replace(u.sub + '：', '')) + '</p>' +
-        '<div class="pc-meta"><span>' + chs + ' 章</span>' + (tot ? '<span>' + tot + ' 个实验</span>' : '') + '<span>约 ' + u.mins + ' 分钟</span></div>' +
-        (done ? '<div class="pc-bar"><i style="width:' + pctv + '%"></i></div>' : '') +
-        '</a>';
+        '<span class="pc-i">' + String(i + 1).padStart(2, '0') + '</span>' +
+        '<div class="pc-name"><h3>' + esc(u.title) + '</h3>' +
+        '<p>' + esc(questions[u.code] || u.desc) + '</p></div>' +
+        '<div class="pc-meta"><span>' + details.join('</span><span>') + '</span>' +
+        (done ? '<span class="pc-pct">已完成 ' + done + '/' + tot + '</span>' : '') + '</div>' +
+        '<span class="pc-go" aria-hidden="true">↗</span></a>';
     }).join('');
   }
 
@@ -80,15 +105,7 @@
   function init() {
     var initial = d.querySelector('.lab-info').cloneNode(true);
     cards(); resume(); progress(); wireReset();
-    var model = d.querySelector('.block-model');
-    if (model && !w.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      model.addEventListener('pointermove', function (e) {
-        if (e.pointerType !== 'mouse') return;
-        var rect = model.getBoundingClientRect();
-        model.style.setProperty('--bearing', (-49 + 24 * (e.clientX - rect.left) / rect.width) + 'deg');
-      });
-      model.addEventListener('pointerleave', function () { model.style.removeProperty('--bearing'); });
-    }
+    journey();
     // 后退命中浏览器的页面缓存时，更新离开首页后在课程里记下的进度。
     w.addEventListener('pageshow', function (e) {
       if (!e.persisted || !A) return;
