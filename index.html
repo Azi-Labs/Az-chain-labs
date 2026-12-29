@@ -10,13 +10,13 @@
 <meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem("azi-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <script src="https://azi36.com/assets/hit.js" data-site="chain" defer></script>
-<link rel="stylesheet" href="assets/style.css?v=8">
+<link rel="stylesheet" href="assets/style.css?v=9">
 <link rel="icon" href="assets/favicon.svg?v=8">
 <script src="assets/site.js?v=8" defer></script>
 <script src="assets/glossary.js?v=8" defer></script>
 <script src="assets/labs.js?v=8" defer></script>
 <script src="assets/shell.js?v=8" defer></script>
-<script src="assets/home.js?v=8" defer></script>
+<script src="assets/home.js?v=9" defer></script>
 </head>
 <body data-unit="" data-base="" class="home">
 
@@ -50,6 +50,11 @@
         <linearGradient id="rightFace" x2="1" y2=".55">
           <stop stop-color="#0c1f99" stop-opacity=".62"/><stop offset="1" stop-color="#3420b6" stop-opacity=".17"/>
         </linearGradient>
+        <g id="pad" stroke="currentColor" stroke-linejoin="round">
+          <path d="M-77 45l77-39 77 39v10L0 95l-77-40Z" fill="currentColor" fill-opacity=".15"/>
+          <path d="M-77 45L0 85 77 45M0 85v10" stroke-width="2"/>
+          <path d="M-85 45L0 1 85 45 0 100Z" stroke-dasharray="4 6"/>
+        </g>
         <g id="cube" stroke-linejoin="round">
           <path fill="currentColor" d="M-62-8Q-62-16-53-21L-9-44Q0-49 9-44L53-21Q62-16 62-8V47Q62 56 53 61L9 84Q0 89-9 84L-53 61Q-62 56-62 47Z"/>
           <g stroke="#fff" stroke-opacity=".77" stroke-width="1.6">
@@ -61,21 +66,32 @@
         </g>
       </defs>
       <rect width="540" height="307" fill="url(#mesh)" class="mesh"/>
+      <g stroke="currentColor" opacity=".44">
+        <path d="M38 80h10m-5-5v10m396-17h10m-5-5v10M246 239h12m-6-6v12M365 11h8m-4-4v8"/>
+        <path d="M36 103L152 45 184 61M357 258l-45 23-59-30M448 107l53-27" stroke-dasharray="2 6"/>
+        <circle cx="152" cy="45" r="3"/><circle cx="312" cy="281" r="3"/><circle cx="501" cy="80" r="3"/>
+      </g>
       <path d="M0 252L104 200L270 117L436 200L540 252" stroke="currentColor" stroke-opacity=".5" stroke-width="2" stroke-dasharray="5 5"/>
-      <path d="M104 200L270 117L436 200" stroke="currentColor" stroke-width="3" class="flow"/>
+      <path d="M104 200L270 117L436 200" stroke="currentColor" stroke-width="3" class="packet-flow"/>
       <g transform="translate(104,151)" color="#00bcd8">
+        <use href="#pad" class="pad"/>
+        <path class="pulse" d="M-64 44L0 12 64 44 0 76Z" stroke="currentColor" stroke-width="3"/>
         <g class="node">
           <use href="#cube"/>
           <path d="M-23-14L28-27L7-3L-1-14L-23-14ZM-1-14L28-27" stroke="white" stroke-width="3.5" stroke-linejoin="round"/>
         </g>
       </g>
       <g transform="translate(270,68)" color="#3477ff">
+        <use href="#pad" class="pad"/>
+        <path class="pulse" d="M-64 44L0 12 64 44 0 76Z" stroke="currentColor" stroke-width="3"/>
         <g class="node">
           <use href="#cube"/>
           <path d="M-22-18L0-29L22-18L0-7ZM-22-11L0 0L22-11" stroke="white" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
         </g>
       </g>
       <g transform="translate(436,151)" color="#9965ff">
+        <use href="#pad" class="pad"/>
+        <path class="pulse" d="M-64 44L0 12 64 44 0 76Z" stroke="currentColor" stroke-width="3"/>
         <g class="node">
           <use href="#cube"/>
           <path d="M-18-16L-2-8L21-24" stroke="white" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
