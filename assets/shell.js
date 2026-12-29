@@ -150,7 +150,13 @@
     var box = el('div', 'search-box');
     input = el('input');
     input.type = 'text'; input.placeholder = '搜章节、实验、术语…'; input.setAttribute('aria-label', '搜索');
-    box.appendChild(input);
+    var head = el('div', 'search-head');
+    var cancel = el('button', 'search-cancel', '关闭');
+    cancel.type = 'button';
+    cancel.addEventListener('click', closeSearch);
+    head.appendChild(input);
+    head.appendChild(cancel);
+    box.appendChild(head);
     results = el('div', 'search-results');
     box.appendChild(results);
     box.appendChild(el('div', 'search-foot', '<span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span>'));
@@ -159,6 +165,7 @@
     mask.addEventListener('click', function (e) { if (e.target === mask) closeSearch(); });
     input.addEventListener('input', function () { render(input.value); });
     input.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
       var items = results.querySelectorAll('.sr');
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, items.length - 1); mark(items); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); mark(items); }
@@ -191,14 +198,30 @@
     });
     mark(results.querySelectorAll('.sr'));
   }
+  // iOS 弹出键盘时布局高度可以不变，列表须跟随实际可见区域。
+  function fitSearch() {
+    var view = w.visualViewport;
+    mask.style.setProperty('--view-top', view.offsetTop + 'px');
+    mask.style.setProperty('--view-height', view.height + 'px');
+  }
   function openSearch(mode) {
     onlyLabs = mode === 'labs';
     opener = d.activeElement;
     mask.classList.add('open');
+    if (w.visualViewport) {
+      fitSearch();
+      w.visualViewport.addEventListener('resize', fitSearch);
+      w.visualViewport.addEventListener('scroll', fitSearch);
+    }
     input.placeholder = onlyLabs ? '按名称筛选实验…' : '搜章节、实验、术语…';
     input.value = ''; render(''); input.focus();
   }
   function closeSearch() {
+    if (w.visualViewport) {
+      w.visualViewport.removeEventListener('resize', fitSearch);
+      w.visualViewport.removeEventListener('scroll', fitSearch);
+    }
+    input.blur();
     mask.classList.remove('open');
     if (opener) opener.focus({ preventScroll: true });
   }
